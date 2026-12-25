@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070908" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>กะดึก: กล้องผีซอย 13 — Night Watch: Soi 13</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="theater-shell" aria-label="Night Watch Guard Booth">
+    <div class="crt-bezel">
+      <!-- TOP DVR HARDWARE STATUS BAR (Never overlaps CRT screen glass!) -->
+      <header class="dvr-top-bar">
+        <div class="hud-top-left" aria-live="polite">
+          <span id="shift-clock" class="hud-clock">00:00</span>
+          <div class="hud-threat" title="Active anomalies">
+            <div id="threat-bars" class="threat-bars">
+              <span class="t-bar"></span>
+              <span class="t-bar"></span>
+              <span class="t-bar"></span>
+              <span class="t-bar"></span>
+            </div>
+            <span id="threat-count" class="hud-pill-txt">0/4</span>
+          </div>
+          <span id="chant-charges" class="hud-candles">เทียน 2/2</span>
+        </div>
+
+        <div id="monitor-hint" class="monitor-hint hidden" aria-hidden="true">
+          A / D สลับกล้อง • กดค้างที่จุดผิดปกติบนภาพเพื่อแจ้งเหตุ
+        </div>
+
+        <div class="hud-top-right">
+          <span id="stat-mistakes" class="hud-wrong">พลาด 0/3</span>
+          <button id="btn-exit-monitor" class="hud-action-pill hidden" type="button">
+            ← ถอยกลับป้อม [Esc]
+          </button>
+          <button id="btn-lang" class="hud-lang-btn" type="button">EN</button>
+        </div>
+      </header>
+
+      <div class="crt-screen-wrap">
+        <canvas id="cctv-canvas" width="1280" height="720"></canvas>
+
+        <!-- RADIO & DOOR GHOST SUBTITLES -->
+        <div id="radio-toast" class="radio-toast hidden" role="status" aria-live="polite">
+          <span id="radio-speaker" class="radio-speaker">วิทยุ ลุงสมหมาย</span>
+          <span id="radio-text" class="radio-text"></span>
+        </div>
+        <div id="door-toast" class="door-toast hidden" role="status" aria-live="assertive">
+          <span id="door-speaker" class="door-speaker">เสียงกระซิบจากนอกประตูป้อม (278°)</span>
+          <span id="door-text" class="door-text"></span>
+        </div>
+
+        <!-- FLOATING TOUCH / CONTEXT ACTION PILL IN BOOTH MODE -->
+        <button id="touch-action-btn" class="touch-action-btn hidden" type="button"></button>
+
+        <div id="patrol-toast" class="patrol-toast hidden"></div>
+        <div id="feedback-flash" class="feedback-flash hidden" aria-live="polite"></div>
+      </div>
+
+      <!-- SLIM BOTTOM HARDWARE BAR -->
+      <div class="dvr-deck">
+        <!-- Monitor Mode Camera Switcher -->
+        <div class="cam-strip hidden" id="cam-strip" role="group" aria-label="Camera switcher"></div>
+
+        <!-- 360° Booth + Ceiling Quick-Look Compass -->
+        <div class="booth-compass" id="booth-compass" role="group" aria-label="Look around guard booth">
+          <button class="hw-btn compass-btn active" type="button" data-yaw="0" data-pitch="0" id="cmp-0">จอกล้อง</button>
+          <button class="hw-btn compass-btn" type="button" data-yaw="28" data-pitch="43" id="cmp-ceil">เงยเพดาน</button>
+          <button class="hw-btn compass-btn" type="button" data-yaw="82" data-pitch="0" id="cmp-90">หน้าต่าง</button>
+          <button class="hw-btn compass-btn" type="button" data-yaw="180" data-pitch="0" id="cmp-180">หิ้งพระ</button>
+          <button class="hw-btn compass-btn" type="button" data-yaw="224" data-pitch="6" id="cmp-224">กฎ รปภ.</button>
+          <button class="hw-btn compass-btn" type="button" data-yaw="278" data-pitch="0" id="cmp-270">ประตูป้อม</button>
+        </div>
+
+        <!-- Hardware Utility Buttons -->
+        <div class="deck-utils">
+          <button id="btn-ref" class="hw-btn hw-btn-ref hidden" type="button" title="Hold to compare 00:00 baseline snapshot [Tab]">
+            <span class="hw-led" id="led-ref"></span>
+            <span id="lbl-ref">ต้นกะ [Tab] 100%</span>
+          </button>
+          <button id="btn-ir" class="hw-btn hidden" type="button" title="Toggle IR Night Vision [N]">
+            <span class="hw-led" id="led-ir"></span>
+            <span id="lbl-ir">IR [N]</span>
+          </button>
+          <button id="btn-chant" class="hw-btn hw-btn-pray" type="button" title="Turn to Buddha Altar & Hold to Pray [Space]">
+            <span id="lbl-chant-title">สวดมนต์</span>
+          </button>
+          <button id="btn-rules" class="hw-btn" type="button" title="Read Wall Guard Rules [G]">
+            <span id="lbl-rules">กฎ [G]</span>
+          </button>
+          <button id="btn-music" class="hw-btn" type="button" title="Music Flow Thai BGM Loader [F]">
+            <span class="hw-led" id="led-music"></span>
+            <span id="lbl-music">เพลง [F]</span>
+          </button>
+          <button id="btn-mute" class="hw-btn" type="button" title="Mute Audio [M]">
+            <span class="hw-led on" id="led-audio"></span>
+            <span id="lbl-mute">เสียง [M]</span>
+          </button>
+          <button id="btn-fullscreen" class="hw-btn" type="button" title="Toggle Fullscreen">
+            <span id="lbl-fullscreen">เต็มจอ</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- TITLE / BRIEFING OVERLAY -->
+  <div id="overlay-title" class="modal-backdrop">
+    <div class="briefing-card">
+      <div class="briefing-top">
+        <div>
+          <h1 id="title-heading">กะดึก: กล้องผีซอย 13</h1>
+          <p id="title-sub" class="briefing-sub">ป้อม รปภ. หอพักศรีสุข • Public Demo v0.7 • Full-Screen Point &amp; Hold + 360° มุมเงย</p>
+        </div>
+        <button id="btn-lang-modal" class="lang-toggle" type="button">EN</button>
+      </div>
+
+      <ul id="briefing-rules" class="briefing-rules">
+        <li>ปัดนิ้ว / ลากเมาส์ หมุนมองรอบป้อมยาม <strong>360° + ก้ม-เงยดูเพดาน</strong> (<strong>A, D, W, S</strong>) แล้ว<strong>แตะจอมอนิเตอร์</strong> เพื่อส่องกล้อง 1–6</li>
+        <li><strong>วิธีแจ้งเหตุแบบใหม่:</strong> เห็นผี ของขยับ หรือของหาย ให้<strong>คลิก/แตะค้างตรงจุดนั้นบนภาพ</strong> จนวงแหวนเต็ม (ปล่อยก่อน = ยกเลิกฟรี)</li>
+        <li><strong>เมื่อแจ้งไม่ทันจนผีบุกป้อม!</strong> รีบหันหลังไปที่ <strong>หิ้งพระ (180°)</strong> แล้วกดค้างพนมมือสวดมนต์เอาชีวิตรอด (มีเทียน 2 เล่ม/คืน)</li>
+      </ul>
+
+      <div class="mode-actions">
+        <button id="btn-start-quick" class="cta-primary" type="button">
+          เริ่มเข้าเวร — โหมดไว (~3 นาที)
+        </button>
+        <button id="btn-start-std" class="cta-secondary" type="button">
+          เข้าเวรเต็มกะ (~6 นาที)
+        </button>
+        <button id="btn-open-music-modal" class="cta-secondary" type="button">
+          เพลงไทย / Music Flow
+        </button>
+      </div>
+      <div id="title-foot" class="briefing-foot">
+        รองรับทั้งมือถือ &amp; PC • กดค้างชี้จุดผิดปกติบนจอ • Tab เทียบภาพต้นกะ • G อ่านกฎบนกำแพง • M ปิดเสียง
+      </div>
+    </div>
+  </div>
+
+  <!-- DIEGETIC WALL RULES POSTER CLOSE-UP MODAL -->
+  <div id="overlay-rules" class="modal-backdrop hidden">
+    <div class="rules-paper-card" role="dialog" aria-labelledby="wall-rules-heading">
+      <span class="paper-tape paper-tape-tl" aria-hidden="true"></span>
+      <span class="paper-tape paper-tape-tr" aria-hidden="true"></span>
+      <div class="rules-paper-head">
+        <span id="wall-rules-kicker" class="rules-paper-kicker">ประกาศฝ่ายรักษาความปลอดภัย • หอพักศรีสุข ซอย 13</span>
+        <h2 id="wall-rules-heading">กฎเหล็ก รปภ. กะดึก (00:00 – 06:00 น.)</h2>
+      </div>
+      <ol id="wall-rules-list" class="rules-paper-list"></ol>
+      <div class="rules-paper-footer">
+        <div id="wall-rules-scrawl" class="rules-paper-scrawl">
+          ⚠ อย่าขานรับเสียงเรียกหน้าประตูป้อมตอนตีสามเด็ดขาด! ถ้าเทียนดับหมด 2 เล่ม... ตัวใครตัวมันนะไอ้น้อง
+        </div>
+        <div id="wall-rules-sig" class="rules-paper-sig">— ลุงสมหมาย (หัวหน้าเวรกะดึก)</div>
+      </div>
+      <button id="btn-close-rules" class="rules-close-btn" type="button">
+        จำขึ้นใจแล้ว — กลับเข้าเวร [G / Esc]
+      </button>
+    </div>
+  </div>
+
+  <!-- END SCREEN (VICTORY / JUMPSCARE GAME OVER) -->
+  <div id="overlay-end" class="modal-backdrop hidden">
+    <div class="end-card" id="end-card">
+      <div id="end-badge" class="end-badge">รอดชีวิตจนเช้า</div>
+      <h2 id="end-heading">06:00 น. — สิ้นสุดเวรยาม</h2>
+      <p id="end-summary" class="end-summary"></p>
+      <div id="end-stats" class="end-stats"></div>
+      <div class="end-log-wrap">
+        <div id="end-log-title" class="panel-title">แฟ้มสรุปเหตุการณ์ทั้งคืน</div>
+        <ul id="end-anomaly-list" class="end-anomaly-list"></ul>
+      </div>
+      <div class="mode-actions">
+        <button id="btn-replay-quick" class="cta-primary" type="button">เข้าเวรใหม่ (โหมดไว ~3 นาที)</button>
+        <button id="btn-replay-std" class="cta-secondary" type="button">เข้าเวรเต็มกะ (~6 นาที)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MUSIC FLOW LIVE TRACK LOADER MODAL -->
+  <div id="overlay-music" class="modal-backdrop hidden">
+    <div class="briefing-card music-card">
+      <div class="briefing-top">
+        <div>
+          <h2 id="music-modal-title">เพลงดนตรีไทยสยองขวัญ &amp; Music Flow</h2>
+          <p id="music-modal-sub" class="briefing-sub">
+            ตอนนี้เปิดใช้เสียงซออู้-ฉิ่ง-ระนาดเอก 7-TET ในตัวทันที — หรือเลือกไฟล์ .mp3/.wav จาก Google Flow Music มาลองฟังสดได้ตรงนี้
+          </p>
+        </div>
+        <button id="btn-close-music" class="lang-toggle" type="button">ปิด</button>
+      </div>
+
+      <div class="music-slots">
+        <div class="music-slot">
+          <div class="music-slot-info">
+            <strong id="lbl-slot-title">1. เพลงหน้าเริ่มเกม (bgm_title.mp3)</strong>
+            <span id="status-slot-title" class="music-status">ใช้เสียงซออู้/ฉิ่งในตัว</span>
+          </div>
+          <div class="music-slot-actions">
+            <label class="hw-btn file-btn">เลือกไฟล์<input id="file-slot-title" type="file" accept="audio/*" hidden /></label>
+            <button id="play-slot-title" class="hw-btn" type="button">ลองฟัง</button>
+            <button id="clear-slot-title" class="hw-btn" type="button">รีเซ็ต</button>
+          </div>
+        </div>
+
+        <div class="music-slot">
+          <div class="music-slot-info">
+            <strong id="lbl-slot-ambient">2. เพลงบรรยากาศกะดึก (bgm_ambient_thai.mp3)</strong>
+            <span id="status-slot-ambient" class="music-status">ใช้เสียงซออู้/ฉิ่งในตัว</span>
+          </div>
+          <div class="music-slot-actions">
+            <label class="hw-btn file-btn">เลือกไฟล์<input id="file-slot-ambient" type="file" accept="audio/*" hidden /></label>
+            <button id="play-slot-ambient" class="hw-btn" type="button">ลองฟัง</button>
+            <button id="clear-slot-ambient" class="hw-btn" type="button">รีเซ็ต</button>
+          </div>
+        </div>
+
+        <div class="music-slot">
+          <div class="music-slot-info">
+            <strong id="lbl-slot-boss">3. เพลงปี่พาทย์ตอนบอสบุก (bgm_boss_piphat.mp3)</strong>
+            <span id="status-slot-boss" class="music-status">ใช้เสียงระนาดเอก/ตะโพนในตัว</span>
+          </div>
+          <div class="music-slot-actions">
+            <label class="hw-btn file-btn">เลือกไฟล์<input id="file-slot-boss" type="file" accept="audio/*" hidden /></label>
+            <button id="play-slot-boss" class="hw-btn" type="button">ลองฟัง</button>
+            <button id="clear-slot-boss" class="hw-btn" type="button">รีเซ็ต</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="briefing-foot" id="music-modal-foot">
+        Tip: วางไฟล์จริงไว้ที่ static/assets/audio/ แล้วรัน python scripts/build_itch_zip.py เพื่อแพ็กขึ้น itch.io อัตโนมัติ (ดู Prompt ใน docs/MUSIC_FLOW_PROMPTS_TH.md)
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

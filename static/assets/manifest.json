@@ -1,0 +1,82 @@
+{
+  "version": "0.7",
+  "size": [
+    1280,
+    720
+  ],
+  "cameras": {
+    "cam01": "assets/cams/cam01.jpg",
+    "cam02": "assets/cams/cam02.jpg",
+    "cam03": "assets/cams/cam03.jpg",
+    "cam04": "assets/cams/cam04.jpg",
+    "cam05": "assets/cams/cam05.jpg",
+    "cam06": "assets/cams/cam06.jpg"
+  },
+  "anomalies": {
+    "c1_door303_intruder": "assets/anomalies/c1_door303_intruder.jpg",
+    "c1_kasue_window": "assets/anomalies/c1_kasue_window.jpg",
+    "c1_shoes_circle": "assets/anomalies/c1_shoes_circle.jpg",
+    "c1_wet_footprints": "assets/anomalies/c1_wet_footprints.jpg",
+    "c2_shrine_inverted": "assets/anomalies/c2_shrine_inverted.jpg",
+    "c2_zebra_stare": "assets/anomalies/c2_zebra_stare.jpg",
+    "c2_pret_boss": "assets/anomalies/c2_pret_boss.jpg",
+    "c2_black_garland": "assets/anomalies/c2_black_garland.jpg",
+    "c3_kumarn_desk": "assets/anomalies/c3_kumarn_desk.jpg",
+    "c3_clock_reverse": "assets/anomalies/c3_clock_reverse.jpg",
+    "c3_raincoat_man": "assets/anomalies/c3_raincoat_man.jpg",
+    "c4_washer_face": "assets/anomalies/c4_washer_face.jpg",
+    "c4_mirror_student": "assets/anomalies/c4_mirror_student.jpg",
+    "c4_baskets_open": "assets/anomalies/c4_baskets_open.jpg",
+    "c5_nangram_neck": "assets/anomalies/c5_nangram_neck.jpg",
+    "c5_nangram_boss": "assets/anomalies/c5_nangram_boss.jpg",
+    "c5_fan_levitate": "assets/anomalies/c5_fan_levitate.jpg",
+    "c5_box_croucher": "assets/anomalies/c5_box_croucher.jpg",
+    "c6_door_hands_boss": "assets/anomalies/c6_door_hands_boss.jpg",
+    "c6_sign_open": "assets/anomalies/c6_sign_open.jpg",
+    "c6_sabai_stairs": "assets/anomalies/c6_sabai_stairs.jpg"
+  },
+  "signal_anomalies_live": [
+    "c3_curse_osd",
+    "c4_negative_split",
+    "c6_glitch_666"
+  ],
+  "booth": {
+    "north_desk": "assets/booth/north_desk.jpg",
+    "east_window": "assets/booth/east_window.jpg",
+    "south_altar": "assets/booth/south_altar.jpg",
+    "west_door": "assets/booth/west_door.jpg",
+    "east_window_ghost": "assets/booth/east_window_ghost.jpg",
+    "west_door_breach": "assets/booth/west_door_breach.jpg"
+  },
+  "booth_pano": {
+    "base": "assets/booth/pano_booth_base.jpg",
+    "threat": "assets/booth/pano_booth_threat.jpg",
+    "size": [
+      2512,
+      1160
+    ],
+    "zero_yaw_u": 0.499,
+    "window_yaw_deg": 82,
+    "altar_yaw_deg": 180,
+    "door_yaw_deg": 278,
+    "mon_offset_x": -18,
+    "mon_w": 200,
+    "mon_h": 146,
+    "mon_y": 328,
+    "candle_spread": 228,
+    "candle_y": 344,
+    "poster_yaw_deg": 224.0,
+    "poster_y": 146,
+    "poster_w": 124,
+    "poster_h": 160,
+    "fan_yaw_deg": 24.4,
+    "fan_y": 383,
+    "fan_r": 44,
+    "radio_yaw_deg": 338.3,
+    "radio_led_y": 434,
+    "orig_h": 720,
+    "ceil_pad": 320,
+    "floor_pad": 120,
+    "horizon_v": 680
+  }
+}

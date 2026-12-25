@@ -1,0 +1,24 @@
+{
+  "version": "0.7",
+  "bgm": {
+    "title": "assets/audio/bgm_title.mp3",
+    "ambient": "assets/audio/bgm_ambient_thai.mp3",
+    "boss": "assets/audio/bgm_boss_piphat.mp3"
+  },
+  "radio": {
+    "intro": "assets/audio/radio_intro.mp3",
+    "03am": "assets/audio/radio_03am.mp3",
+    "boss": "assets/audio/radio_boss.mp3",
+    "dawn": "assets/audio/radio_dawn.mp3"
+  },
+  "prayer": "assets/audio/prayer_chant.mp3",
+  "door_ghost": [
+    "assets/audio/door_ghost_1.mp3",
+    "assets/audio/door_ghost_2.mp3",
+    "assets/audio/door_ghost_3.mp3"
+  ],
+  "death": {
+    "female": "assets/audio/death_female_scream.mp3",
+    "male": "assets/audio/death_male_roar.mp3"
+  }
+}
