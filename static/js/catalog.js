@@ -1,6 +1,7 @@
 /**
- * Night Watch: Soi 13 (กะดึก: กล้องผีซอย 13)
- * Bilingual TH/EN catalog: 5 categories, 6 cameras, 24 distinct anomalies (3 Boss threats).
+ * Night Watch: Soi 13 (กะดึก: กล้องผีซอย 13) — Public Demo v1.0
+ * Bilingual TH/EN catalog: 5 categories, 6 cameras, 27 distinct anomalies
+ * (21 photorealistic CCTV anomalies + 3 signal glitches + 3 IR-Only spectral audio anomalies, including 3 Boss threats).
  */
 
 export const CATEGORIES = [
@@ -16,8 +17,8 @@ export const CATEGORIES = [
     id: "ghost",
     th: "สิ่งลี้ลับ / วิญญาณ",
     en: "Ghost / Apparition",
-    hintTh: "ผี เงาคน ใบหน้าในกระจก หรือรอยเท้าหลอน",
-    hintEn: "Spirits, reflections, faces, or eerie footprints",
+    hintTh: "ผี เงาคน ใบหน้าในกระจก หรือวิญญาณซ่อนในโหมด IR",
+    hintEn: "Spirits, reflections, faces, or IR-only apparitions",
     key: "W",
   },
   {
@@ -104,16 +105,21 @@ export const CAMERAS = [
 ];
 
 export const ANOMALIES = [
-  // CAM 01: 3F Dorm Corridor
+  // =========================================================================
+  // CAM 01: 3F Dorm Corridor (5 anomalies)
+  // =========================================================================
   {
     id: "c1_door303_intruder",
     cameraId: "cam01",
     category: "intruder",
     isBoss: false,
     killerGender: "male",
+    liveMotion: "eyes",
     hitZones: [{ x: 0.34, y: 0.56, rx: 0.13, ry: 0.32 }],
     th: "ประตูห้อง 303 แง้มออก มีคนแอบจ้องจากความมืด",
     en: "Room 303 door cracked open with someone peering out",
+    loreTh: "ห้อง 303 ถูกล็อกแม่กุญแจจากด้านนอกมาตั้งแต่ปี 2545 หลังผู้เช่าเดิมหายตัวไปพร้อมสมุดบัญชีค่าเช่า แต่ทุกคืนฝนตก ลูกบิดด้านในจะหมุนแง้มออกเองเหมือนมีคนรอรับพัสดุ",
+    loreEn: "Room 303 has been padlocked from the outside since 2002 after its tenant vanished. Yet on rainy nights, the inner latch clicks open on its own — someone inside is still watching the hall.",
   },
   {
     id: "c1_kasue_window",
@@ -121,9 +127,12 @@ export const ANOMALIES = [
     category: "ghost",
     isBoss: false,
     killerGender: "female",
+    liveMotion: "kasue_pulse",
     hitZones: [{ x: 0.50, y: 0.52, rx: 0.16, ry: 0.25 }],
     th: "ผีกระสือลอยเรืองแสงอยู่นอกหน้าต่างสุดทางเดิน",
     en: "Glowing Krasue floating outside the far corridor window",
+    loreTh: "ชาวบ้านท้ายซอย 13 เล่าว่าหลังเที่ยงคืนมักเห็นดวงไฟสีเขียวอมแดงลอยขึ้นจากคลองน้ำครำหลังหอพัก มาเกาะลูกกรงชั้น 3 เพื่อสูดกลิ่นคาวเลือดและผ้าเปียกชื้น",
+    loreEn: "Locals at the end of Soi 13 warn of a greenish-crimson light rising from the stagnant canal past midnight, drifting up to the 3rd-floor bars in search of raw scent.",
   },
   {
     id: "c1_shoes_circle",
@@ -131,12 +140,15 @@ export const ANOMALIES = [
     category: "object",
     isBoss: false,
     killerGender: "male",
+    liveMotion: "flicker",
     hitZones: [
       { x: 0.50, y: 0.82, rx: 0.20, ry: 0.16 },
       { x: 0.85, y: 0.51, rx: 0.12, ry: 0.24 },
     ],
     th: "รองเท้าแตะหน้าห้องเรียงเป็นวงกลม และถังดับเพลิงหายไป",
     en: "Slippers arranged in a ritual ring and fire extinguisher missing",
+    loreTh: "การเรียงรองเท้าหันหัวเข้าหากันเป็นวงกลมคือพิธีสะกดวิญญาณไม่ให้ออกจากชั้น 3 ส่วนถังดับเพลิงที่หายไป... เคยถูกใช้ทุบพังประตูห้อง 303 ในคืนเกิดเหตุไฟไหม้ปี 2544",
+    loreEn: "Pointing slippers inward in a circle is an old folk ward meant to trap spirits on the floor. The missing extinguisher was once used to batter open Room 303 during the 2001 smoke incident.",
   },
   {
     id: "c1_wet_footprints",
@@ -144,21 +156,44 @@ export const ANOMALIES = [
     category: "ghost",
     isBoss: false,
     killerGender: "female",
+    liveMotion: "mist",
     hitZones: [{ x: 0.50, y: 0.83, rx: 0.17, ry: 0.22 }],
     th: "รอยเท้าเปียกดำเดินเป็นทางตรงเข้ามาหากล้อง",
     en: "Dark wet footprints walking straight toward the camera",
+    loreTh: "รอยเท้าเปล่าเปื้อนโคลนคลองหลังซอยที่ค่อย ๆ ผุดขึ้นทีละก้าวโดยไม่มีเจ้าของร่าง หากปล่อยทิ้งไว้ รอยเท้าชุดเดียวกันนี้จะไปโผล่กลับหัวอยู่บนเพดานป้อมยามของคุณ",
+    loreEn: "Bare canal-mud footprints materialize step by step toward the lens without a body. Left unreported, those exact wet prints reappear upside-down across your guard booth ceiling.",
+  },
+  {
+    id: "c1_ir_corridor_weeping",
+    cameraId: "cam01",
+    category: "ghost",
+    isBoss: false,
+    irOnly: true,
+    audioCue: "cry",
+    killerGender: "female",
+    liveMotion: "ir_sway",
+    hitZones: [{ x: 0.50, y: 0.54, rx: 0.16, ry: 0.28 }],
+    th: "[ซ่อนใน IR] เสียงสะอื้นในไมค์กล้อง — เปิด IR พบเงาหญิงยืนกลางทางเดิน",
+    en: "[IR-Only] Weeping on camera mic — IR reveals a woman standing mid-hall",
+    loreTh: "นักศึกษาสาวห้อง 303 ที่ร้องไห้หาทางกลับห้องไม่เจอ เลนส์สีปกติจับได้เพียงไอเย็นจาง ๆ และเสียงสะอื้นในไมค์ ต้องเปิดโหมดอินฟราเรด (IR) จึงจะเห็นร่างเธอชัดเจน",
+    loreEn: "The former Room 303 student still weeps in the corridor. Standard color optics capture only cold condensation and mic sobs — switch to IR Night Vision to expose her silhouette.",
   },
 
-  // CAM 02: Courtyard Spirit Shrine
+  // =========================================================================
+  // CAM 02: Courtyard Spirit Shrine (4 anomalies)
+  // =========================================================================
   {
     id: "c2_shrine_inverted",
     cameraId: "cam02",
     category: "sacred",
     isBoss: false,
     killerGender: "male",
+    liveMotion: "crimson_drip",
     hitZones: [{ x: 0.53, y: 0.55, rx: 0.20, ry: 0.38 }],
     th: "ยอดศาลพระภูมิเอียงกลับหัว น้ำแดงหกไหลอาบเสาศาล",
     en: "Spirit house spire tilted upside down with red soda spilling",
+    loreTh: "ศาลพระภูมิหน้าตึกตั้งทับตอตะเคียนเก่าตั้งแต่สมัยสร้างหอพัก เมื่อใดที่ยอดศาลบิดกลับหัวและน้ำแดงเดือดไหลย้อนลงเสา แปลว่าเจ้าที่กำลังถูกสิ่งแรงกว่าเบียดบัง",
+    loreEn: "Srisuk Dorm's shrine was erected over an ancient Takian stump. Whenever its spire twists inverted and red offerings spill like blood, the guardian spirit can no longer hold back what lies beneath.",
   },
   {
     id: "c2_zebra_stare",
@@ -166,9 +201,12 @@ export const ANOMALIES = [
     category: "object",
     isBoss: false,
     killerGender: "male",
+    liveMotion: "eyes",
     hitZones: [{ x: 0.78, y: 0.58, rx: 0.16, ry: 0.35 }],
     th: "ตุ๊กตาม้าลายแก้บนขยายใหญ่ หันหัวจ้องกล้องตาเรืองแสง",
     en: "Votive zebra statue grew huge and turned toward the lens",
+    loreTh: "ม้าลายปูนปั้นที่คนเอามาแก้บนเรื่องอุบัติเหตุปากซอย 13 ไม่มีใครรู้ว่าทำไมตกดึกคอปูนถึงหันตามมุมกล้องได้เอง และดวงตาแก้วสะท้อนแสงเหมือนมีสิ่งมีชีวิตสิงอยู่ข้างใน",
+    loreEn: "A cracked concrete zebra left as a road-accident offering at the mouth of Soi 13. Late at night its plaster neck swivels toward the dome camera with wet, living eyes.",
   },
   {
     id: "c2_pret_boss",
@@ -176,9 +214,12 @@ export const ANOMALIES = [
     category: "ghost",
     isBoss: true,
     killerGender: "male",
+    liveMotion: "boss_loom",
     hitZones: [{ x: 0.49, y: 0.44, rx: 0.18, ry: 0.38 }],
     th: "เปรตสูงเท่าเสาไฟยืนค้ำหลังศาลพระภูมิ! (อันตรายถึงชีวิต)",
     en: "Towering Pret ghost looming behind the shrine! (LETHAL)",
+    loreTh: "อดีตเจ้าของที่ดินรุ่นเก่าที่โกงเงินค่าก่อสร้างจนคนงานตกนั่งร้านเสียชีวิต วิญญาณกลายเป็นเปรตสูงเท่ายอดเสาไฟ ส่งเสียงหวีดเท่าเข็มรูเดียว หากไม่รีบแจ้งหรือสวดแผ่เมตตา มันจะก้าวข้ามลานมาถึงป้อมยามในพริบตา",
+    loreEn: "The greedy original landowner whose fraud cost construction workers their lives. Now a towering Pret spirit taller than the streetlamp — banish it immediately or pray at the altar before it crosses the yard.",
   },
   {
     id: "c2_black_garland",
@@ -186,24 +227,32 @@ export const ANOMALIES = [
     category: "sacred",
     isBoss: false,
     killerGender: "male",
+    liveMotion: "red_smoke",
     hitZones: [{ x: 0.59, y: 0.50, rx: 0.16, ry: 0.20 }],
     th: "พวงมาลัยกลายเป็นสีดำสนิท ธูปแดงลุกไหม้ควันโขมง",
     en: "Garlands turned pitch black while incense blazes red smoke",
+    loreTh: "พวงมาลัยดาวเรืองสดที่ลุงสมหมายอ้างว่าเพิ่งเปลี่ยนตอนหัวค่ำ กลับเหี่ยวแห้งเป็นสีเถ้าถ่านในเสี้ยววินาที พร้อมควันธูปสีแดงฉานที่ลอยทวนลมเข้าหาตัวตึก",
+    loreEn: "Fresh marigold garlands turn black as charred bone in seconds while incense flares crimson smoke drifting against the monsoon wind straight toward the dormitory.",
   },
 
-  // CAM 03: Lobby & Wall Altar
+  // =========================================================================
+  // CAM 03: Lobby & Wall Altar (5 anomalies)
+  // =========================================================================
   {
     id: "c3_kumarn_desk",
     cameraId: "cam03",
     category: "sacred",
     isBoss: false,
     killerGender: "male",
+    liveMotion: "twitch",
     hitZones: [
       { x: 0.54, y: 0.55, rx: 0.14, ry: 0.24 },
       { x: 0.26, y: 0.26, rx: 0.13, ry: 0.16 },
     ],
     th: "ตุ๊กตากุมารหายจากหิ้งพระ ลงมายืนจ้องหน้าเลนส์บนโต๊ะ",
     en: "Kumarn figurine left the wall altar and stands on the desk",
+    loreTh: "กุมารทองไม้แกะสลักที่เจ้าของหอเช่ามาเฝ้าเคาน์เตอร์เก็บเงิน พอไม่มีใครเติมน้ำแดงเกินเจ็ดวัน มันจะปีนลงจากหิ้งมายืนทวงของไหว้ติดหน้ากล้องโถงต้อนรับ",
+    loreEn: "A carved Kumarn Thong kept above the reception desk to guard rent money. When its red-soda offering dries up, it climbs down onto the counter and stares straight into the lens.",
   },
   {
     id: "c3_clock_reverse",
@@ -211,12 +260,15 @@ export const ANOMALIES = [
     category: "object",
     isBoss: false,
     killerGender: "male",
+    liveMotion: "twitch",
     hitZones: [
       { x: 0.90, y: 0.44, rx: 0.13, ry: 0.22 },
       { x: 0.77, y: 0.38, rx: 0.13, ry: 0.19 },
     ],
     th: "เข็มนาฬิกาหมุนย้อนกลับรัว ๆ ปฏิทินบิดเป็นหน้าคนกรีดร้อง",
     en: "Wall clock spinning backward and calendar warped into a face",
+    loreTh: "นาฬิกาแขวนโถงชั้น 1 มักหมุนย้อนกลับไปหยุดที่เวลา 03:13 น. ของวันที่ 13 สิงหาคม 2546 — คืนเดียวกับที่ปฏิทินบนผนังยังคงค้างไม่เคยถูกฉีกเปลี่ยนแผ่นอีกเลย",
+    loreEn: "The lobby clock spins violently backward toward 03:13 AM on August 13, 2546 — the exact night the wall calendar stopped being torn and warped into a silent scream.",
   },
   {
     id: "c3_curse_osd",
@@ -228,6 +280,8 @@ export const ANOMALIES = [
     hitZones: [],
     th: "ภาพซ้อนคลื่นรบกวนขึ้นข้อความ 'อย่าหันหลัง' เต็มจอ",
     en: "Signal interference overlays 'DON'T TURN AROUND' on screen",
+    loreTh: "คลื่นแม่เหล็กแทรกซ้อนในสายโคแอกเชียลรุ่นเก่า ไม่มีแหล่งส่งสัญญาณจากภายนอก แต่ตัวอักษรภาษาไทยที่ทับบนจอเหมือนเป็นคำเตือนจากยามคนก่อนที่ยังติดอยู่ในระบบ DVR",
+    loreEn: "Coaxial signal hijacking with no external transmitter. The Thai characters burned across DVR-04 read like a frantic warning from the previous guard trapped in the line.",
   },
   {
     id: "c3_raincoat_man",
@@ -235,24 +289,47 @@ export const ANOMALIES = [
     category: "intruder",
     isBoss: false,
     killerGender: "male",
+    liveMotion: "boss_loom",
     hitZones: [{ x: 0.49, y: 0.44, rx: 0.14, ry: 0.25 }],
     th: "ชายชุดกันฝนยืนหันหน้าเข้ามุมมืดหลังเคาน์เตอร์",
     en: "Figure in a raincoat standing in the corner behind the desk",
+    loreTh: "ชายสวมเสื้อกันฝนพลาสติกเปียกโชกที่เดินเข้ามาโดยประตูกระจกหน้าตึกไม่เคยเปิด น้ำฝนที่หยดลงพื้นมีกลิ่นดินโคลนและธูปเปียก... อย่ารอให้เขาหันหน้ากลับมา",
+    loreEn: "A figure in a dripping plastic raincoat standing behind reception even though the front entrance remained bolted. Puddles beneath his boots smell of canal silt and wet incense.",
+  },
+  {
+    id: "c3_ir_altar_whisper",
+    cameraId: "cam03",
+    category: "ghost",
+    isBoss: false,
+    irOnly: true,
+    audioCue: "whisper",
+    killerGender: "male",
+    liveMotion: "ir_sway",
+    hitZones: [{ x: 0.35, y: 0.52, rx: 0.16, ry: 0.28 }],
+    th: "[ซ่อนใน IR] เสียงวิทยุซ่ากระซิบหน้าโต๊ะ — เปิด IR พบร่าง รปภ. เก่ายืนจ้อง",
+    en: "[IR-Only] Static radio whisper — IR reveals an old guard by the desk",
+    loreTh: "เสียงวอซ่าเบา ๆ ดังออกจากโถงที่ไร้ผู้คน เมื่อเปิดโหมด IR จะเห็นเงาชายในเครื่องแบบ รปภ. รุ่นเก่าถือวิทยุไร้แบตเตอรี่ยืนแหงนมองกล้อง 3... รูปร่างคล้ายลุงสมหมายอย่างน่าขนลุก",
+    loreEn: "Walkie-talkie static hisses from an empty lobby. Under IR Night Vision, an older security guard in a faded uniform stands clutching a dead radio — bearing an eerie resemblance to Uncle Sommai.",
   },
 
-  // CAM 04: Coin Laundry Room
+  // =========================================================================
+  // CAM 04: Coin Laundry Room (4 anomalies)
+  // =========================================================================
   {
     id: "c4_washer_face",
     cameraId: "cam04",
     category: "ghost",
     isBoss: false,
     killerGender: "female",
+    liveMotion: "crimson_drip",
     hitZones: [
       { x: 0.62, y: 0.56, rx: 0.14, ry: 0.18 },
       { x: 0.75, y: 0.56, rx: 0.14, ry: 0.18 },
     ],
     th: "เครื่องซักผ้าตัวกลางหมุนน้ำสีแดง มีใบหน้าซีดแนบกระจก",
     en: "Center washer spins crimson water with a pale face inside",
+    loreTh: "เครื่องซักผ้าหมายเลข 2 เสียและถูกถอดปลั๊กทิ้งไว้ครึ่งปีแล้ว แต่บางคืนถังซักจะปั่นน้ำสีแดงคล้ำเองพร้อมใบหน้าซีดเผือดที่แนบแก้มหมุนวนตามแรงเหวี่ยง",
+    loreEn: "Washer #2 has been unplugged for six months. Yet past 2 AM its drum churns dark crimson water while a waterlogged face presses flat against the spinning glass.",
   },
   {
     id: "c4_mirror_student",
@@ -260,9 +337,12 @@ export const ANOMALIES = [
     category: "ghost",
     isBoss: false,
     killerGender: "female",
+    liveMotion: "eyes",
     hitZones: [{ x: 0.17, y: 0.35, rx: 0.13, ry: 0.20 }],
     th: "ห้องว่างเปล่า แต่ในกระจกเงามีผู้หญิงผมยาวยืนจ้องกลับมา",
     en: "Empty room, yet a long-haired woman stares from the mirror",
+    loreTh: "กระจกเงาบานเก่าข้างเครื่องซักผ้าสะท้อนมุมที่ไม่มีอยู่จริงในห้อง หญิงสาวชุดนักศึกษาเปียกชื้นในกระจกไม่ได้มองเข้ามาในห้องซักผ้า... แต่เธอกำลังมองทะลุเลนส์ตรงมาที่ป้อมยาม",
+    loreEn: "The cracked laundry mirror reflects an angle that doesn't exist. The soaked student inside isn't looking at the room — her pupils lock through the CRT glass straight into your booth.",
   },
   {
     id: "c4_baskets_open",
@@ -270,12 +350,15 @@ export const ANOMALIES = [
     category: "object",
     isBoss: false,
     killerGender: "female",
+    liveMotion: "flicker",
     hitZones: [
       { x: 0.55, y: 0.78, rx: 0.22, ry: 0.20 },
       { x: 0.76, y: 0.57, rx: 0.23, ry: 0.18 },
     ],
     th: "ตะกร้าผ้าหายเกลี้ยง ฝาเครื่องซักผ้าเปิดอ้าพร้อมกันทั้ง 3 เครื่อง",
     en: "Laundry baskets vanished and all three washer doors swung open",
+    loreTh: "เสียงกลอนฝาเครื่องซักผ้าดีดผัวะเปิดอ้าพร้อมกันทั้ง 3 เครื่องในวินาทีเดียว ส่วนตะกร้าพลาสติกบนพื้นหายวับไปเหมือนถูกมือที่มองไม่เห็นกระชากเข้ามุมมืด",
+    loreEn: "All three magnetic washer latches snap open simultaneously while the plastic baskets vanish from the tile floor as if yanked out of frame.",
   },
   {
     id: "c4_negative_split",
@@ -287,18 +370,25 @@ export const ANOMALIES = [
     hitZones: [],
     th: "สัญญาณภาพฉีกเลื่อนแนวตั้งและสีกลับด้านเป็นฟิล์มเนกาทีฟ",
     en: "Feed tears vertically with inverted negative film colors",
+    loreTh: "อาการสัญญาณภาพกลับสีเป็นฟิล์มเนกาทีฟมักเกิดขึ้นก่อนไฟกระชากใหญ่ ช่างกล้องคนเก่าเคยจดไว้ว่าอย่าจ้องภาพเนกาทีฟนานเกิน 15 วินาที เพราะบางเงาจะก้าวข้ามช่องสัญญาณได้",
+    loreEn: "Severe vertical sync tearing paired with negative luminance inversion. The previous technician warned never to leave an inverted channel unpurged for more than fifteen seconds.",
   },
 
-  // CAM 05: Storage & Dancer Cabinet
+  // =========================================================================
+  // CAM 05: Storage & Dancer Cabinet (4 anomalies)
+  // =========================================================================
   {
     id: "c5_nangram_neck",
     cameraId: "cam05",
     category: "object",
     isBoss: false,
     killerGender: "female",
+    liveMotion: "twitch",
     hitZones: [{ x: 0.53, y: 0.45, rx: 0.15, ry: 0.21 }],
     th: "ตุ๊กตานางรำในตู้กระจกหักคอ 90 องศา ตั้งวงรำผิดรูป",
     en: "Dancer doll inside the cabinet bent its neck ninety degrees",
+    loreTh: "ตุ๊กตานางรำแก้บนที่ถูกเก็บลืมไว้ในห้องเก็บของชั้น 2 ตั้งแต่คณะละครรำย้ายออกเมื่อปี 2541 หากเห็นคอหักเอียง 90 องศาและนิ้วตั้งวงบิดกลับหลัง รีบแจ้งเหตุก่อนกระจกตู้จะร้าว!",
+    loreEn: "A sacred Nang Ram votive doll locked in 2F storage since a classical dance troupe fled in 1998. When its neck snaps 90 degrees, purge the feed before the cabinet glass shatters.",
   },
   {
     id: "c5_nangram_boss",
@@ -306,9 +396,12 @@ export const ANOMALIES = [
     category: "ghost",
     isBoss: true,
     killerGender: "female",
+    liveMotion: "boss_loom",
     hitZones: [{ x: 0.52, y: 0.54, rx: 0.28, ry: 0.42 }],
     th: "ตู้กระจกแตกเปิดออก นางรำโผล่ประชิดหน้ากล้อง! (อันตรายถึงชีวิต)",
     en: "Cabinet shattered — dancer ghost lunging at the lens! (LETHAL)",
+    loreTh: "อาถรรพ์ที่แรงที่สุดของหอพักศรีสุข! เสียงระนาดเอกและฉิ่งดังเร่งจังหวะเมื่อตู้กระจกแตกกระจาย ร่างนางรำสวมชฎาทองพุ่งประชิดเลนส์กล้อง 5 ก่อนจะรำเลื้อยลงบันไดมาหาคุณที่ป้อมยาม",
+    loreEn: "Srisuk Dormitory's deadliest entity! Frantic Ranat Ek percussion erupts as the glass cabinet explodes and the crowned dancer lunges straight at the lens on her way down to your booth.",
   },
   {
     id: "c5_fan_levitate",
@@ -316,12 +409,15 @@ export const ANOMALIES = [
     category: "object",
     isBoss: false,
     killerGender: "female",
+    liveMotion: "flicker",
     hitZones: [
       { x: 0.18, y: 0.46, rx: 0.23, ry: 0.32 },
       { x: 0.78, y: 0.45, rx: 0.18, ry: 0.25 },
     ],
     th: "พัดลมเก่าหมุนเองแรงจัด และลังกระดาษลอยค้างกลางอากาศ",
     en: "Unplugged fan spinning wildly with cardboard boxes levitating",
+    loreTh: "พัดลมตั้งพื้นสายไฟขาดวิ่นกลับหมุนจี๋จนใบพัดเบลอ พร้อมลังเอกสารผู้เช่าเก่าที่ลอยค้างท้าแรงโน้มถ่วงราวกับเวลาในห้องเก็บของหยุดนิ่ง",
+    loreEn: "A severed-cord standing fan roars at full RPM while heavy boxes of old tenant files hang suspended mid-air in defiance of gravity.",
   },
   {
     id: "c5_box_croucher",
@@ -329,21 +425,29 @@ export const ANOMALIES = [
     category: "intruder",
     isBoss: false,
     killerGender: "male",
+    liveMotion: "eyes",
     hitZones: [{ x: 0.25, y: 0.46, rx: 0.16, ry: 0.20 }],
     th: "คนหมอบซุ่มแอบอยู่หลังกองลังกระดาษ ตาวาวมองกล้อง",
     en: "Intruder crouching behind stacked boxes with glinting eyes",
+    loreTh: "ห้องเก็บของชั้น 2 ล็อกกุญแจตายไว้ตลอดกะดึก แต่มีใครบางคนขดตัวซ่อนอยู่ในช่องแคบหลังกองลัง ดวงตาสะท้อนแสงไฟหลอดผอมจ้องไม่กะพริบรอจังหวะยามเผลอ",
+    loreEn: "2F storage is deadbolted all night, yet someone has wedged themselves behind the cardboard stack, unblinking eyes catching the fluorescent tube overhead.",
   },
 
-  // CAM 06: Fire Stairs & Booth Door
+  // =========================================================================
+  // CAM 06: Fire Stairs & Booth Door (5 anomalies)
+  // =========================================================================
   {
     id: "c6_door_hands_boss",
     cameraId: "cam06",
     category: "intruder",
     isBoss: true,
     killerGender: "male",
+    liveMotion: "boss_loom",
     hitZones: [{ x: 0.75, y: 0.44, rx: 0.16, ry: 0.28 }],
     th: "มือซีดสองข้างทาบกระจกประตูป้อมยามพร้อมเขย่าลูกบิด! (อันตรายถึงชีวิต)",
     en: "Pale hands pounding on your guard booth glass! (LETHAL)",
+    loreTh: "มันไม่ได้อยู่ในตึกอีกต่อไป... แต่มันยืนอยู่หน้าประตูป้อมยามฝั่งซ้ายมือของคุณ! มือซีดขาวสองข้างตบกระจกฝ้าพร้อมบิดลูกบิดรัว ๆ รีบกดแจ้งที่จอหรือหันไปสวดมนต์เดี๋ยวนี้!",
+    loreEn: "It's no longer inside the building — it's right outside your booth door at 278°! Two pale hands slam the frosted glass while rattling your knob. Banish it or spin to the altar NOW!",
   },
   {
     id: "c6_sign_open",
@@ -351,12 +455,15 @@ export const ANOMALIES = [
     category: "object",
     isBoss: false,
     killerGender: "male",
+    liveMotion: "crimson_drip",
     hitZones: [
       { x: 0.73, y: 0.63, rx: 0.14, ry: 0.18 },
       { x: 0.36, y: 0.64, rx: 0.18, ry: 0.22 },
     ],
     th: "ป้ายหน้าห้องยามมีคราบเลือดไหลอาบ และราวบันไดเหล็กบิดเบี้ยว",
     en: "Guard door sign drenched in blood and stairwell handrail warped",
+    loreTh: "ป้าย 'ห้อง รปภ. ห้ามเข้า' ถูกคราบเลือดสดไหลซึมทับจนกลายเป็นคำเชื้อเชิญ ขณะที่ราวเหล็กบันไดหนีไฟบิดงอเหมือนถูกแรงมหาศาลบีบจนเสียรูป",
+    loreEn: "Fresh crimson seeps across the 'SECURITY ONLY' plaque on your exterior door while the thick steel stairwell handrail bends like soft wire.",
   },
   {
     id: "c6_glitch_666",
@@ -368,6 +475,8 @@ export const ANOMALIES = [
     hitZones: [],
     th: "ภาพแตกสี RGB หนักและเวลาบนจอกล้องค้างเป็น 66:66:66",
     en: "Severe RGB split glitch and timestamp stuck at 66:66:66",
+    loreTh: "กล้องตัวที่ 6 อยู่ใกล้ป้อมยามที่สุด เมื่อใดที่นาฬิกาดิจิทัลบนจอดีดค้างเป็น 66:66:66 และภาพฉีกแยกสี RGB แปลว่าเขตสายสิญจน์รอบป้อมกำลังถูกรบกวนอย่างหนัก",
+    loreEn: "CAM 06 sits inches outside your booth wall. When its timestamp locks onto 66:66:66 with violent RGB tearing, the sacred Sai Sin perimeter around your desk is failing.",
   },
   {
     id: "c6_sabai_stairs",
@@ -375,9 +484,27 @@ export const ANOMALIES = [
     category: "ghost",
     isBoss: false,
     killerGender: "female",
+    liveMotion: "eyes",
     hitZones: [{ x: 0.37, y: 0.54, rx: 0.14, ry: 0.25 }],
     th: "หญิงชุดสไบโบราณยืนก้มหัวกลับด้านอยู่กลางบันไดปูน",
     en: "Woman in traditional sabai inverted on the stairwell landing",
+    loreTh: "หญิงสวมสไบสีหม่นยืนห้อยหัวกลับด้านอยู่ตรงชานพักบันไดหนีไฟ เส้นผมยาวทิ้งตัวชี้ลงพื้นปูน... ทุกครั้งที่คุณกะพริบตา เธอจะขยับลงบันไดมาใกล้ประตูป้อมอีกหนึ่งขั้น",
+    loreEn: "A woman draped in faded antique sabai silk hangs inverted on the concrete landing. Every time static flickers, she descends one step closer to your booth door.",
+  },
+  {
+    id: "c6_ir_stair_kuman",
+    cameraId: "cam06",
+    category: "ghost",
+    isBoss: false,
+    irOnly: true,
+    audioCue: "giggle",
+    killerGender: "male",
+    liveMotion: "ir_sway",
+    hitZones: [{ x: 0.38, y: 0.62, rx: 0.16, ry: 0.24 }],
+    th: "[ซ่อนใน IR] เสียงเด็กหัวเราะข้างบันได — เปิด IR พบร่างเด็กจุกนั่งยองจ้องกล้อง",
+    en: "[IR-Only] Child's giggle on stairs — IR reveals a topknot spirit crouching",
+    loreTh: "เสียงหัวเราะคิกคักของเด็กดังลอดช่องลมประตูป้อมยาม ภาพปกติเห็นเพียงขั้นบันไดปูนว่างเปล่า แต่เมื่อกดเปิด IR จะเห็นเด็กไว้จุกนั่งยองตาเรืองแสงขาวจ้องมองลูกบิดประตูคุณ",
+    loreEn: "A child's playful giggle echoes right outside your door vents. Normal video shows bare concrete steps, but IR Night Vision exposes a topknot spirit crouching in wait.",
   },
 ];
 

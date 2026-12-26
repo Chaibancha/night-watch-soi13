@@ -15,10 +15,16 @@ export class HorrorAudio {
   constructor() {
     this.ctx = null;
     this.master = null;
+    this.sfxBus = null;
+    this.bgmSynthBus = null;
+    this.radioBus = null;
     this.droneGain = null;
     this.noiseBuffer = null;
     this.muted = false;
     this.unlocked = false;
+    this.volumes = this._loadSavedVolumes();
+    this.camMicCue = null;
+    this.camCueTimer = null;
 
     this.cricketTimer = null;
     this.heartbeatTimer = null;
@@ -135,6 +141,51 @@ export class HorrorAudio {
     this.setMusicState(slot);
   }
 
+  _loadSavedVolumes() {
+    const defaults = { master: 0.85, bgm: 0.80, sfx: 0.90, radio: 0.95 };
+    try {
+      const raw = localStorage.getItem("nw_soi13_volumes_v1");
+      if (!raw) return defaults;
+      const parsed = JSON.parse(raw);
+      for (const k of ["master", "bgm", "sfx", "radio"]) {
+        const v = Number(parsed?.[k]);
+        if (Number.isFinite(v)) defaults[k] = Math.min(1, Math.max(0, v));
+      }
+    } catch {
+      // Ignore storage block
+    }
+    return defaults;
+  }
+
+  getVolumes() {
+    return { ...this.volumes };
+  }
+
+  setChannelVolume(channel, value) {
+    if (!["master", "bgm", "sfx", "radio"].includes(channel)) return;
+    const clamped = Math.min(1, Math.max(0, Number(value) || 0));
+    this.volumes[channel] = clamped;
+    try {
+      localStorage.setItem("nw_soi13_volumes_v1", JSON.stringify(this.volumes));
+    } catch {
+      // Ignore storage block
+    }
+    if (this.ctx && this.master) {
+      const now = this.ctx.currentTime;
+      this.master.gain.setTargetAtTime(this.muted ? 0.0 : this.volumes.master * 0.88, now, 0.04);
+      if (this.sfxBus) this.sfxBus.gain.setTargetAtTime(this.volumes.sfx, now, 0.04);
+      if (this.bgmSynthBus) this.bgmSynthBus.gain.setTargetAtTime(this.volumes.bgm, now, 0.04);
+      if (this.radioBus) this.radioBus.gain.setTargetAtTime(this.volumes.radio, now, 0.04);
+    }
+    this._syncCustomBgm();
+    if (this.currentRadioEl) {
+      this.currentRadioEl.volume = Math.min(1, Math.max(0, 0.95 * this.volumes.master * this.volumes.radio));
+    }
+    if (this.prayerAudioEl && !this.prayerFadeTimer) {
+      this.prayerAudioEl.volume = Math.min(1, Math.max(0, 0.96 * this.volumes.master * this.volumes.sfx));
+    }
+  }
+
   unlock() {
     if (this.unlocked) {
       if (this.ctx && this.ctx.state === "suspended") {
@@ -148,8 +199,20 @@ export class HorrorAudio {
 
     this.ctx = new AudioCtx();
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.muted ? 0.0 : 0.78;
+    this.master.gain.value = this.muted ? 0.0 : this.volumes.master * 0.88;
     this.master.connect(this.ctx.destination);
+
+    this.sfxBus = this.ctx.createGain();
+    this.sfxBus.gain.value = this.volumes.sfx;
+    this.sfxBus.connect(this.master);
+
+    this.bgmSynthBus = this.ctx.createGain();
+    this.bgmSynthBus.gain.value = this.volumes.bgm;
+    this.bgmSynthBus.connect(this.master);
+
+    this.radioBus = this.ctx.createGain();
+    this.radioBus.gain.value = this.volumes.radio;
+    this.radioBus.connect(this.master);
 
     // Pre-bake 2s white noise buffer for static bursts, radio squelch & gong wash
     const len = this.ctx.sampleRate * 2;
@@ -170,7 +233,7 @@ export class HorrorAudio {
   setMuted(mute) {
     this.muted = Boolean(mute);
     if (this.master && this.ctx) {
-      this.master.gain.setTargetAtTime(this.muted ? 0.0 : 0.78, this.ctx.currentTime, 0.05);
+      this.master.gain.setTargetAtTime(this.muted ? 0.0 : this.volumes.master * 0.88, this.ctx.currentTime, 0.05);
     }
     this._syncCustomBgm();
     if (this.currentRadioEl) {
@@ -208,7 +271,7 @@ export class HorrorAudio {
         let duck = 1.0;
         if (this.radioPlaying) duck = Math.min(duck, 0.42);
         if (this.isChantingVoice) duck = Math.min(duck, 0.48);
-        entry.el.volume = baseVol * duck;
+        entry.el.volume = Math.min(1, Math.max(0, baseVol * duck * this.volumes.master * this.volumes.bgm));
         if (entry.el.paused) {
           if (entry.el.preload === "none") entry.el.preload = "auto";
           entry.el.play().catch(() => {});
@@ -255,7 +318,7 @@ export class HorrorAudio {
     osc1.connect(filter);
     osc2.connect(filter);
     filter.connect(this.droneGain);
-    this.droneGain.connect(this.master);
+    this.droneGain.connect(this.sfxBus || this.master);
 
     osc1.start();
     osc2.start();
@@ -279,7 +342,7 @@ export class HorrorAudio {
         g.gain.exponentialRampToValueAtTime(0.011, start + 0.015);
         g.gain.exponentialRampToValueAtTime(0.0001, start + 0.065);
         osc.connect(g);
-        g.connect(this.master);
+        g.connect(this.sfxBus || this.master);
         osc.start(start);
         osc.stop(start + 0.075);
       }
@@ -362,7 +425,7 @@ export class HorrorAudio {
     oscTri.connect(bp1);
     bp1.connect(peak);
     peak.connect(g);
-    g.connect(this.master);
+    g.connect(this.bgmSynthBus || this.master);
 
     oscSaw.start(now);
     oscTri.start(now);
@@ -405,7 +468,7 @@ export class HorrorAudio {
       g.gain.exponentialRampToValueAtTime(amp * p.w, now + 0.004);
       g.gain.exponentialRampToValueAtTime(0.0001, now + decay);
       osc.connect(g);
-      g.connect(this.master);
+      g.connect(this.bgmSynthBus || this.master);
       osc.start(now);
       osc.stop(now + decay + 0.05);
     });
@@ -431,7 +494,7 @@ export class HorrorAudio {
     osc.connect(g);
     oscHarm.connect(gH);
     gH.connect(g);
-    g.connect(this.master);
+    g.connect(this.bgmSynthBus || this.master);
     osc.start(now);
     oscHarm.start(now);
     osc.stop(now + 0.16);
@@ -454,7 +517,7 @@ export class HorrorAudio {
       ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
       src.connect(bp);
       bp.connect(ng);
-      ng.connect(this.master);
+      ng.connect(this.radioBus || this.master);
       src.start(now, Math.random() * 1.2, 0.09);
     }
     const osc = this.ctx.createOscillator();
@@ -464,7 +527,7 @@ export class HorrorAudio {
     g.gain.setValueAtTime(0.06, now);
     g.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
     osc.connect(g);
-    g.connect(this.master);
+    g.connect(this.radioBus || this.master);
     osc.start(now);
     osc.stop(now + 0.065);
   }
@@ -486,7 +549,7 @@ export class HorrorAudio {
 
     const audioEl = new Audio(url);
     audioEl.muted = this.muted;
-    audioEl.volume = 0.92;
+    audioEl.volume = Math.min(1, Math.max(0, 0.95 * this.volumes.master * this.volumes.radio));
     this.currentRadioEl = audioEl;
 
     const finish = () => {
@@ -818,13 +881,13 @@ export class HorrorAudio {
         } else {
           srcNode.connect(gainNode);
         }
-        gainNode.connect(this.master);
+        gainNode.connect(this.sfxBus || this.master);
         el.volume = 1.0;
       } catch {
-        el.volume = 0.88;
+        el.volume = Math.min(1, Math.max(0, 0.90 * this.volumes.master * this.volumes.sfx));
       }
     } else {
-      el.volume = 0.88;
+      el.volume = Math.min(1, Math.max(0, 0.90 * this.volumes.master * this.volumes.sfx));
     }
 
     const ghostHandle = { el, panner, gainNode };
@@ -903,7 +966,7 @@ export class HorrorAudio {
       this.prayerAudioEl.pause();
       this.prayerAudioEl.currentTime = 0;
       this.prayerAudioEl.playbackRate = 1.16;
-      this.prayerAudioEl.volume = 0.96;
+      this.prayerAudioEl.volume = Math.min(1, Math.max(0, 0.96 * this.volumes.master * this.volumes.sfx));
       this.prayerAudioEl.muted = this.muted;
       this.prayerAudioEl.play().catch(() => {});
     } catch {
@@ -1057,7 +1120,7 @@ export class HorrorAudio {
         if (this.currentDeathEl) this.currentDeathEl.pause();
         const deathEl = new Audio(clipUrl);
         deathEl.muted = this.muted;
-        deathEl.volume = 0.98;
+        deathEl.volume = Math.min(1, Math.max(0, 0.98 * this.volumes.master * this.volumes.sfx));
         this.currentDeathEl = deathEl;
         deathEl.play().catch(() => {});
       } catch {
@@ -1142,7 +1205,131 @@ export class HorrorAudio {
     });
   }
 
+  setCameraMicCue(cueType) {
+    const nextCue = cueType || null;
+    if (this.camMicCue === nextCue) return;
+    this.camMicCue = nextCue;
+    if (this.camCueTimer) {
+      clearInterval(this.camCueTimer);
+      this.camCueTimer = null;
+    }
+    if (!nextCue) return;
+    setTimeout(() => {
+      if (this.camMicCue === nextCue) this._playCamMicCueOnce(nextCue);
+    }, 240);
+    this.camCueTimer = setInterval(() => {
+      if (this.camMicCue === nextCue) this._playCamMicCueOnce(nextCue);
+    }, 2450);
+  }
+
+  _playCamMicCueOnce(cueType) {
+    if (!this.ctx || !this.master || this.muted || this.ctx.state !== "running") return;
+    const outBus = this.sfxBus || this.master;
+    const now = this.ctx.currentTime;
+
+    if (cueType === "cry") {
+      // Distant weeping female formant sob through condenser CCTV mic
+      [0, 0.44].forEach((off, idx) => {
+        const t0 = now + off;
+        const dur = idx === 0 ? 0.36 : 0.62;
+        const osc = this.ctx.createOscillator();
+        const lfo = this.ctx.createOscillator();
+        const lfoG = this.ctx.createGain();
+        const bp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+
+        osc.type = "sawtooth";
+        const fStart = idx === 0 ? 685 : 640;
+        const fEnd = idx === 0 ? 590 : 495;
+        osc.frequency.setValueAtTime(fStart, t0);
+        osc.frequency.exponentialRampToValueAtTime(fEnd, t0 + dur);
+
+        lfo.frequency.value = 6.4;
+        lfoG.gain.value = 11;
+        lfo.connect(lfoG);
+        lfoG.connect(osc.frequency);
+
+        bp.type = "bandpass";
+        bp.frequency.value = 1180;
+        bp.Q.value = 3.2;
+
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(idx === 0 ? 0.036 : 0.045, t0 + 0.06);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+        osc.connect(bp);
+        bp.connect(g);
+        g.connect(outBus);
+        osc.start(t0);
+        lfo.start(t0);
+        osc.stop(t0 + dur + 0.04);
+        lfo.stop(t0 + dur + 0.04);
+      });
+    } else if (cueType === "whisper") {
+      // Eerie aspirated walkie-static whisper syllables ("วอ... สอง...")
+      if (!this.noiseBuffer) return;
+      [0, 0.32, 0.72].forEach((off, idx) => {
+        const t0 = now + off;
+        const dur = idx === 2 ? 0.42 : 0.22;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(idx === 1 ? 2250 : 1680, t0);
+        bp.Q.value = 4.2;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.065, t0 + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        src.connect(bp);
+        bp.connect(g);
+        g.connect(outBus);
+        src.start(t0, Math.random() * 0.9, dur + 0.02);
+      });
+    } else if (cueType === "giggle") {
+      // Creepy 3-note childlike topknot spirit giggle echoing in concrete stairwell
+      [960, 1130, 910].forEach((freq, idx) => {
+        const t0 = now + idx * 0.17;
+        const osc = this.ctx.createOscillator();
+        const bp = this.ctx.createBiquadFilter();
+        const g = this.ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, t0);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.88, t0 + 0.13);
+        bp.type = "bandpass";
+        bp.frequency.value = 1650;
+        bp.Q.value = 2.4;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(0.052, t0 + 0.02);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+        osc.connect(bp);
+        bp.connect(g);
+        g.connect(outBus);
+        osc.start(t0);
+        osc.stop(t0 + 0.15);
+      });
+    }
+  }
+
+  playResidualMimicSting() {
+    if (!this.ctx || !this.master || this.muted) return;
+    const outBus = this.sfxBus || this.master;
+    const now = this.ctx.currentTime;
+    const sub = this.ctx.createOscillator();
+    const sg = this.ctx.createGain();
+    sub.type = "sawtooth";
+    sub.frequency.setValueAtTime(145, now);
+    sub.frequency.exponentialRampToValueAtTime(38, now + 0.28);
+    sg.gain.setValueAtTime(0.22, now);
+    sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.30);
+    sub.connect(sg);
+    sg.connect(outBus);
+    sub.start(now);
+    sub.stop(now + 0.32);
+  }
+
   dispose() {
+    this.setCameraMicCue(null);
     this.stopPrayerChant();
     this.stopSpotHold();
     [this.cricketTimer, this.heartbeatTimer, this.sawUTimer, this.chingTimer].forEach((id) => {

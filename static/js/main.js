@@ -1,7 +1,11 @@
 /**
- * Night Watch: Soi 13 (กะดึก: กล้องผีซอย 13) — Public Demo v0.7
- * Full-Screen Theater CRT + Kritsana-style Spatial Point-and-Hold Anomaly Reporting
- * + 2-Axis 360° Guard Booth with Ceiling Look-Up (มุมเงย) + Spoken Prayer + 3D Door Ghost Audio
+ * Night Watch: Soi 13 (กะดึก: กล้องผีซอย 13) — Public Demo v1.0 (Steam-Ready Vertical Slice)
+ * - Full-Screen Theater CRT + Kritsana-style Spatial Point-and-Hold Anomaly Reporting
+ * - 2-Axis 360° Guard Booth with Ceiling Look-Up + Panini FOV Zoom (50°–105°) + Comfort Mode
+ * - 27 Anomalies (including 3 IR-Only Spectral Entities + Camera-Mic Audio Cues + Live Micro-Animations)
+ * - Persistent Anomaly Compendium & Lore Dossier ("แฟ้มคดีผีซอย 13")
+ * - Cold-Open Shift Handover Slip + Uncle Sommai 06:00 AM Forensic Twist Ending
+ * - 1-Life Maniac Mode ("โหมดกะนรก"), Deterministic Shift Seeds, & 4-Channel Audio Mixer
  */
 
 import { HorrorAudio } from "./audio.js";
@@ -10,7 +14,6 @@ import { CCTVRenderer } from "./renderer.js";
 
 const SHIFT_MINUTES = 360; // 00:00 -> 06:00
 const MAX_ACTIVE_THREATS = 4;
-const MAX_MISTAKES = 3;
 const SPOT_HOLD_SEC = 1.45;
 const BOSS_BREACH_SEC = 20;
 const BINDER_BATTERY_MAX_SEC = 12;
@@ -23,8 +26,10 @@ const DOOR_YAW = 278;
 const FOV_MIN = 50;
 const FOV_MAX = 105;
 const FOV_DEFAULT = 72;
+
 const STORAGE_FOV_KEY = "nw_soi13_booth_fov";
 const STORAGE_COMFORT_KEY = "nw_soi13_comfort";
+const STORAGE_COMPENDIUM_KEY = "nw_soi13_compendium_v1";
 
 function loadSavedFov() {
   try {
@@ -47,25 +52,76 @@ function loadSavedComfort() {
   return true;
 }
 
+function loadCompendium() {
+  const base = { counts: {}, shiftsWon: 0, maniacWon: 0 };
+  try {
+    const raw = localStorage.getItem(STORAGE_COMPENDIUM_KEY);
+    if (!raw) return base;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.counts === "object" && parsed.counts) {
+      base.counts = { ...parsed.counts };
+    }
+    base.shiftsWon = Number(parsed?.shiftsWon) || 0;
+    base.maniacWon = Number(parsed?.maniacWon) || 0;
+  } catch {
+    // Ignore storage block
+  }
+  return base;
+}
+
+function saveCompendium(data) {
+  try {
+    localStorage.setItem(STORAGE_COMPENDIUM_KEY, JSON.stringify(data));
+  } catch {
+    // Ignore storage block
+  }
+}
+
+// Deterministic mulberry32 PRNG for optional Streamer / Challenge Shift Seed
+function hashSeedString(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function createSeededRng(seedStr) {
+  if (!seedStr) return () => Math.random();
+  let a = hashSeedString(seedStr) || 131313;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 const MODES = {
-  quick: { durationSec: 180, safeWindowSec: 16, spawnMinSec: 11, spawnMaxSec: 16 },
-  standard: { durationSec: 360, safeWindowSec: 22, spawnMinSec: 15, spawnMaxSec: 22 },
+  quick: { durationSec: 180, safeWindowSec: 15, spawnMinSec: 11, spawnMaxSec: 15.5, maxMistakes: 3, candles: 2 },
+  standard: { durationSec: 360, safeWindowSec: 21, spawnMinSec: 14.5, spawnMaxSec: 21, maxMistakes: 3, candles: 2 },
+  maniac: { durationSec: 240, safeWindowSec: 12, spawnMinSec: 9.0, spawnMaxSec: 13.5, maxMistakes: 1, candles: 1 },
 };
 
 const I18N = {
   th: {
     brandTitle: "กะดึก: กล้องผีซอย 13",
-    titleSub: "ป้อม รปภ. หอพักศรีสุข • Public Demo v0.8 • ซูมมุมกว้าง-แคบ + โหมดลดเวียนหัว",
+    titleSub: "ป้อม รปภ. หอพักศรีสุข • Public Demo v1.0 • แฟ้มคดีผี 27 อาถรรพ์ + โหมดกะนรก",
+    maniacBadge: "โหมดกะนรก",
     fovTitle: "มุมกล้อง",
     fovNarrow: "แคบ −",
     fovWide: "+ กว้าง",
     comfortOn: "ลดเวียนหัว ✓",
     comfortOff: "ลดเวียนหัว",
     chantBtn: "สวดมนต์",
-    candlesHud: (n) => `เทียน ${n}/2`,
-    wrongHud: (n) => `พลาด ${n}/${MAX_MISTAKES}`,
+    candlesHud: (n, maxN) => `เทียน ${n}/${maxN}`,
+    wrongHud: (n, maxM) => `พลาด ${n}/${maxM}`,
+    compendiumHud: (n, tot) => `แฟ้มผี ${n}/${tot}`,
+    settingsHud: "ตั้งค่า [O]",
     exitMonitor: "← ถอยกลับป้อม [Esc]",
-    monitorHint: "A / D สลับกล้อง • กดค้างที่จุดผิดปกติบนภาพเพื่อแจ้งเหตุ",
+    monitorHint: "A / D สลับกล้อง • กดค้างที่จุดผิดปกติเพื่อแจ้งเหตุ • N เปิด IR ส่องผีซ่อน",
     cmp0: "จอกล้อง",
     cmpCeil: "เงยเพดาน",
     cmp90: "หน้าต่าง",
@@ -85,7 +141,7 @@ const I18N = {
     touchPrayHolding: "กำลังสวดมนต์... อย่าเพิ่งปล่อยมือ!",
     touchRules: "แตะอ่านกฎเหล็กบนกำแพง",
     radioSpeaker: "วิทยุ ลุงสมหมาย",
-    radioIntro: "วอสองทราบ... เห็นจุดไหนในกล้องผิดปกติ ให้กดค้างตรงจุดนั้นเลยนะไอ้น้อง แล้วอย่าลืมอ่านใบกฎข้างประตูล่ะ",
+    radioIntro: "วอสองทราบ... เห็นจุดไหนผิดปกติให้กดค้างตรงจุดนั้นเลยนะไอ้น้อง ถ้าได้ยินเสียงแปลกในไมค์แต่ภาพว่างเปล่า ให้กดเปิดโหมด IR ด้วยล่ะ!",
     radio03am: "ไอ้น้อง... ตีสามแล้ว ได้ยินเสียงคนเรียกหน้าประตูป้อมใช่ไหม อย่าเปิดประตูเด็ดขาด จับตาดูกล้อง 6 ไว้!",
     radioBoss: "เฮ้ย! สัญญาณอาถรรพ์พุ่งแรงมาก ถ้าแจ้งไม่ทัน รีบถอยจากจอหันไปหิ้งพระสวดมนต์เลยโว้ย!",
     radioDawn: "หกโมงเช้าแล้วไอ้น้อง... เอ็งรอดคืนนี้ไปได้ เดี๋ยวลุงเดินเข้าไปเปลี่ยนกะ!",
@@ -95,14 +151,23 @@ const I18N = {
       "“รู้นะว่าแอบอยู่ข้างใน... เปิดประตูเดี๋ยวนี้... เปิดสิ...”",
       "“อย่ามัวแต่มองจอนะคะพี่ยาม... ลองหันมาดูที่กระจกประตูหน่อยสิ...”",
     ],
+    introKicker: "ใบบันทึกส่งมอบเวรกะดึก • หอพักศรีสุข ซอย 13 • 13 ส.ค. 2547 (23:58 น.)",
+    introHeading: "ถึง ยามกะดึกคนใหม่ที่มาแทนคืนนี้",
+    introParagraphs: [
+      "ผมวางกุญแจป้อมทิ้งไว้บนโต๊ะแล้วนะพี่ ผมอยู่ต่อไม่ไหวจริง ๆ เมื่อคืนตอนตีสามสิบสามนาที จอกล้องดับเองแล้วมีเสียงผู้หญิงมายืนร้องไห้เกาะกระจกประตูป้อมเรียกให้เปิด...",
+      "บนโต๊ะมี<strong>จอมอนิเตอร์ 6 กล้อง</strong> กับ<strong>วิทยุสื่อสารของลุงสมหมาย</strong>แกจะคอยวอมาช่วยดูต้นทางให้ ส่วนด้านหลังป้อมมี<strong>หิ้งพระกับเทียนปลุกเสก</strong>เหลืออยู่ ถ้าผีบุกถึงตัวให้รีบหันหลังไปพนมมือสวดมนต์นะพี่",
+    ],
+    introWarn: "⚠ ปล. ถ้ากล้องตัวไหนมีเสียงร้องไห้หรือเสียงกระซิบในไมค์แต่ภาพดูว่างเปล่า... อย่าชะล่าใจ ให้กดปุ่ม IR [N] ส่องดูเงาในความมืดทันที!",
+    introSig: "— บอย (อดีต รปภ. กะดึก — ลาออกด่วน)",
+    introBeginBtn: "รับทราบ — เข้าประจำป้อมทันที [Space / แตะ]",
     wallRulesKicker: "ประกาศฝ่ายรักษาความปลอดภัย • หอพักศรีสุข ซอย 13",
     wallRulesHeading: "กฎเหล็ก รปภ. กะดึก (00:00 – 06:00 น.)",
     wallRulesItems: [
       "ตรวจจอกล้องทั้ง <strong>6 จุด</strong> (กด <strong>A / D</strong> หรือปุ่มกล้อง) หากเห็นผี ของขยับ หรือของหาย ให้<strong>คลิก/แตะค้างตรงจุดนั้นบนภาพ</strong> เพื่อแจ้งเหตุ (ปล่อยมือก่อนวงเต็ม = ยกเลิกฟรี)",
+      "หากไมค์กล้องจับเสียงสะอื้น/เสียงกระซิบแต่ห้องดูว่างเปล่า ให้กดเปิด <strong>โหมดอินฟราเรด IR [N]</strong> เพื่อเผยร่างวิญญาณที่ซ่อนอยู่ก่อนกดค้างแจ้งเหตุ",
       "หากจำไม่ได้ว่าของชิ้นไหนหายไป ให้กดค้าง <strong>แฟ้มภาพต้นกะ [Tab]</strong> เทียบดูตำแหน่งเดิม แล้วกดค้างตรงจุดที่ของหายไป",
-      "หลังเที่ยงคืน หากได้ยิน <strong>เสียงเรียกหน้าประตูป้อม</strong> ห้ามขานรับและห้ามเปิดประตูเด็ดขาด ให้รีบเช็ก <strong>CAM 06</strong>",
-      "หากแรงอาถรรพ์สะสมเกิน 2 จุดแล้วได้ยินเสียงบนหัว ลอง <strong>เงยหน้ามองเพดานป้อมยาม</strong> ดูผ้ายันต์แดงและช่องเพดานไว้ให้ดี",
-      "หากแจ้งพลาดครบ <strong>3 ครั้ง</strong> หรืออาถรรพ์ค้างครบ <strong>4 จุด</strong> ผีจะบุกป้อม! ให้รีบหันไปที่ <strong>หิ้งพระ (180°)</strong> กดค้างพนมมือสวด <em>“นะโม ตัสสะ”</em> จนจบ (มีเทียน <strong>2 เล่ม/คืน</strong>)",
+      "หลังเที่ยงคืน หากได้ยิน <strong>เสียงเรียกหน้าประตูป้อม</strong> ห้ามขานรับและห้ามเปิดประตูเด็ดขาด ให้รีบเช็ก <strong>CAM 06</strong> และคอยเงยดูผ้ายันต์บนเพดานป้อม",
+      "หากแจ้งพลาดครบโควตา หรืออาถรรพ์ค้างครบ <strong>4 จุด</strong> ผีจะบุกป้อม! ให้รีบหันไปที่ <strong>หิ้งพระ (180°)</strong> กดค้างพนมมือสวด <em>“นะโม ตัสสะ”</em> จนจบ",
     ],
     wallRulesScrawl: "⚠ อย่าขานรับเสียงผู้หญิงตอนตีสาม! และถ้าเห็นรอยเท้าดำเดินอยู่บนเพดานป้อม... รีบส่องกล้องเคลียร์เหตุให้ไว!",
     wallRulesSig: "— ลุงสมหมาย (หัวหน้าเวรกะดึก)",
@@ -110,24 +175,62 @@ const I18N = {
     patrolTip: "ช่วงตรวจตราต้นกะ: จำสภาพปกติของทั้ง 6 กล้องไว้ให้แม่น",
     rules: [
       "ปัดนิ้ว / ลากเมาส์ หมุนมองรอบป้อมยาม <strong>360° + ก้ม-เงยดูเพดาน</strong> (<strong>A, D, W, S</strong>) แล้ว<strong>แตะจอมอนิเตอร์</strong> เพื่อส่องกล้อง 1–6",
-      "<strong>วิธีแจ้งเหตุแบบชี้จุด:</strong> เห็นผี ของขยับ หรือของหาย ให้<strong>คลิก/แตะค้างตรงจุดนั้นบนภาพ</strong> จนวงแหวนเต็ม (ปล่อยก่อน = ยกเลิกฟรี)",
-      "<strong>เมื่อแจ้งไม่ทันจนผีบุกป้อม!</strong> รีบหันหลังไปที่ <strong>หิ้งพระ (180°)</strong> แล้วกดค้างพนมมือสวดมนต์เอาชีวิตรอด (มีเทียน 2 เล่ม/คืน)",
+      "<strong>ชี้จุด &amp; ส่องผีซ่อน IR:</strong> คลิก/แตะค้างตรงจุดผิดปกติบนภาพจนวงแหวนเต็ม — หากได้ยินเสียงในไมค์กล้องแต่ภาพว่างเปล่า ให้กดเปิด <strong>IR [N]</strong> ส่องหาเงาผี!",
+      "<strong>เมื่อผีบุกป้อม!</strong> รีบหันหลังไปที่ <strong>หิ้งพระ (180°)</strong> กดค้างพนมมือสวดมนต์เอาชีวิตรอด และสะสมหลักฐานให้ครบ <strong>แฟ้มคดีผี 27 ตัว</strong>",
     ],
     startQuick: "เริ่มเข้าเวร — โหมดไว (~3 นาที)",
     startStd: "เข้าเวรเต็มกะ (~6 นาที)",
+    startManiac: "โหมดกะนรก (พลาดเดียวจบ!)",
+    openCompendiumBtn: (n, tot) => `แฟ้มคดีผีซอย 13 (${n}/${tot})`,
+    openSettingsBtn: "ตั้งค่าเสียง & มุมกล้อง",
+    openMusicBtn: "เพลงไทย / Music Flow",
+    seedLabel: "รหัสกะท้าดวล (Shift Seed):",
+    seedPlaceholder: "เว้นว่างเพื่อสุ่ม (เช่น SOI13)",
     replayQuick: "เข้าเวรใหม่ (โหมดไว ~3 นาที)",
     replayStd: "เข้าเวรเต็มกะ (~6 นาที)",
-    foot: "รองรับทั้งมือถือ & PC • กดค้างชี้จุดผิดปกติบนจอ • Tab เทียบภาพต้นกะ • G อ่านกฎบนกำแพง • M ปิดเสียง",
+    replayManiac: "ท้าโหมดกะนรก!",
+    endOpenCompendium: "เปิดแฟ้มคดีผี",
+    foot: "รองรับมือถือ & PC • กดค้างชี้จุดผิดปกติ • N เปิดโหมด IR ส่องผีซ่อน • C แฟ้มคดีผี • O ตั้งค่าเสียง",
+    compTitle: "แฟ้มคดีอาถรรพ์ซอย 13",
+    compProgress: (n, tot, wins) => `บันทึกภาพหลักฐานแล้ว ${n} / ${tot} คดี • รอดพ้นกะดึกสะสม ${wins} คืน`,
+    compAllFilter: (tot) => `ทั้งหมด (${tot})`,
+    compLockedBadge: "??? • ยังไม่เคยบันทึกหลักฐาน",
+    compLockedName: "แฟ้มคดียังไม่ถูกเปิดเผย",
+    compLockedLore: (camCode, isIr) =>
+      isIr
+        ? `มีรายงานเสียงผิดปกติในไมค์ของ ${camCode}... ลองเปิดโหมด IR [N] ส่องตรวจความมืดเมื่อได้ยินเสียงลี้ลับ`
+        : `ยังไม่มีภาพบันทึกจาก ${camCode} — เข้าเวรตรวจตราและกดค้างแจ้งเหตุเมื่อพบความผิดปกติเพื่อปลดล็อกประวัติอาถรรพ์นี้`,
+    compClearedCount: (c) => `ล้างอาถรรพ์สำเร็จสะสม: ${c} ครั้ง`,
+    compLockedCount: "สถานะ: ยังไม่เคยล้างอาถรรพ์ตัวนี้",
+    settingsTitle: "ตั้งค่าเสียง & มุมมองป้อมยาม",
+    settingsSub: "แยกปรับระดับเสียง 4 หมวด และปรับมุมกล้องลดอาการเวียนหัว (บันทึกอัตโนมัติ)",
+    volMaster: "เสียงรวม (Master)",
+    volBgm: "เพลงดนตรีไทย (Thai BGM)",
+    volSfx: "เสียงผี & เอฟเฟกต์ (Ghosts & SFX)",
+    volRadio: "เสียงวิทยุลุงสมหมาย (Walkie-Talkie)",
+    settingsFov: "ซูมมุมกล้องป้อมยาม (Booth FOV)",
+    settingsMusicBtn: "โหลดเพลง Music Flow [F]",
+    settingsDoneBtn: "บันทึกและกลับเข้าเกม [O / Esc]",
+    closeTxt: "ปิด [Esc]",
     winBadge: "รอดชีวิตจนเช้า",
     winHeading: "06:00 น. — สิ้นสุดเวรยาม",
     loseBadge: "ป้อมยามถูกบุกรุก",
     loseHeading: "ไม่รอดพ้นคืนนี้...",
     loseThreatReason: "แรงอาถรรพ์สะสมครบ 4 จุด และสวดมนต์ไม่ทันเวลา",
-    loseMistakeReason: "แจ้งจุดผิดพลาดครบ 3/3 ครั้งจนอาถรรพ์ย้อนเข้าป้อมยาม",
+    loseMistakeReason: "แจ้งจุดผิดพลาดเกินโควตาจนอาถรรพ์ย้อนเข้าป้อมยาม",
     loseBossReason: (name) => `อาถรรพ์ระดับบอสบุกถึงตัวคุณ: ${name}`,
+    twistKicker: "หลักฐานในลิ้นชักโต๊ะ รปภ. • สำเนาบันทึกชันสูตร สน.ซอย 13",
+    twistBody:
+      "คุณเปิดลิ้นชักโต๊ะเพื่อเซ็นสมุดออกเวร แต่กลับพบแฟ้มข่าวตัดแปะเหลืองกรอบ: “13 ส.ค. 2546 (1 ปีก่อน) — พบร่าง นายสมหมาย หัวหน้า รปภ. หอพักศรีสุข เสียชีวิตคาป้อมยามเวลา 03:13 น.” ...เมื่อคุณก้มมองวิทยุสื่อสารบนโต๊ะ จึงเพิ่งสังเกตเห็นว่าช่องใส่ถ่านด้านหลังเปิดโล่ง ไม่มีแบตเตอรี่ใส่ไว้เลยตั้งแต่ต้นกะ",
+    twistTeaser: "โปรดติดตามต่อในตัวเต็ม — คืนที่ 2: โกดังร้างท้ายซอย 13 & ศาลตายาย (Full Version Coming Soon)",
+    unlockBannerNew: (newly, total, maxTot) => `ปลดล็อกแฟ้มคดีผีใหม่ ${newly} คดีในกะนี้! (สะสมรวม ${total}/${maxTot})`,
+    unlockBannerStatus: (total, maxTot) => `ความคืบหน้าแฟ้มคดีผีซอย 13: ${total}/${maxTot} คดี`,
     flashOk: (cat) => `ลบอาถรรพ์สำเร็จ (${cat})`,
+    flashMimicEcho: "สัญญาณอาถรรพ์ดีดกลับชั่ววูบ... ล้างสำเร็จแล้ว!",
+    flashNeedIR: "มองตาเปล่าไม่เห็น! กดเปิดโหมด IR [N] เพื่อล็อกเป้าวิญญาณ!",
     flashFail: "ไม่พบความผิดปกติตรงจุดนี้!",
     flashPraySave: (n) => `พุทธคุณขับไล่อาถรรพ์ ${n} จุด!`,
+    rankManiac: "ผู้พิชิตกะนรกซอย 13",
     rankTop: "ยามเทพสายสิญจน์",
     rankMid: "ยามมืออาชีพ",
     rankLow: "ยามรอดหวุดหวิด",
@@ -138,17 +241,20 @@ const I18N = {
   },
   en: {
     brandTitle: "Night Watch: Soi 13",
-    titleSub: "Srisuk Dorm Booth • Public Demo v0.8 • FOV Zoom & Anti-Motion-Sickness",
+    titleSub: "Srisuk Dorm Booth • Public Demo v1.0 • 27 Case Files & 1-Life Maniac Mode",
+    maniacBadge: "MANIAC",
     fovTitle: "FOV",
     fovNarrow: "Zoom −",
     fovWide: "+ Wide",
     comfortOn: "Comfort ✓",
     comfortOff: "Comfort",
     chantBtn: "Pray",
-    candlesHud: (n) => `Candles ${n}/2`,
-    wrongHud: (n) => `Wrong ${n}/${MAX_MISTAKES}`,
+    candlesHud: (n, maxN) => `Candles ${n}/${maxN}`,
+    wrongHud: (n, maxM) => `Wrong ${n}/${maxM}`,
+    compendiumHud: (n, tot) => `Files ${n}/${tot}`,
+    settingsHud: "Settings [O]",
     exitMonitor: "← Booth [Esc]",
-    monitorHint: "A / D Switch Camera • Click & hold directly on an anomaly to report",
+    monitorHint: "A / D Switch Cam • Hold on anomaly to banish • N Toggle IR for hidden spirits",
     cmp0: "Monitor",
     cmpCeil: "Ceiling",
     cmp90: "Window",
@@ -168,7 +274,7 @@ const I18N = {
     touchPrayHolding: "Chanting... keep holding!",
     touchRules: "Tap to Read Wall Rules",
     radioSpeaker: "Radio: Uncle Sommai",
-    radioIntro: "Copy that... Spot anything wrong on camera? Press and hold right on that spot to report it.",
+    radioIntro: "Copy that... Hold directly on anything wrong on screen. And if a camera mic picks up crying or whispers in an empty room, hit IR Night Vision!",
     radio03am: "Kid... it's 3 AM. Hear someone calling outside the booth door? DO NOT open it — check CAM 06!",
     radioBoss: "Hey! Signal spike! If you can't report in time, back out and spin to the altar to pray!",
     radioDawn: "6 AM, kid... you survived the shift. I'm walking over to relieve you!",
@@ -178,14 +284,23 @@ const I18N = {
       "“I know you're hiding inside... open this door right now... open it...”",
       "“Stop staring at that monitor, mister guard... turn around and look at the door glass...”",
     ],
+    introKicker: "NIGHT SHIFT HANDOVER LOG • SRISUK DORM SOI 13 • 13 AUG 2547 (23:58)",
+    introHeading: "To the new night-shift replacement",
+    introParagraphs: [
+      "I left the booth keys on the desk. I can't do another night here. At 3:13 AM yesterday the CRT flickered dead and a woman stood outside the frosted door glass crying my name...",
+      "Watch all <strong>6 CCTV cameras</strong> on the desk monitor. Head guard <strong>Uncle Sommai</strong> will radio in to guide you. If ghosts breach the booth, spin <strong>180° to the Buddha Altar</strong> and hold prayer before the blessed candles run out.",
+    ],
+    introWarn: "⚠ P.S. If a camera mic picks up weeping or radio whispers in an empty room... toggle IR Night Vision [N] immediately!",
+    introSig: "— Boy (Former Night Guard — Quit Effective Immediately)",
+    introBeginBtn: "Understood — Begin Night Watch [Space / Tap]",
     wallRulesKicker: "SECURITY NOTICE • SRISUK DORMITORY SOI 13",
     wallRulesHeading: "Night Shift Guard Rules (00:00 – 06:00 AM)",
     wallRulesItems: [
       "Cycle all <strong>6 CCTV cameras</strong> (<strong>A / D</strong> or tap). When you spot a ghost, moved item, or missing prop, <strong>press & hold directly on that spot</strong> until the ring fills (release early to cancel free).",
+      "If a camera mic detects weeping, whispers, or giggles in an empty room, toggle <strong>IR Night Vision [N]</strong> to expose invisible spectral heat before holding to banish.",
       "Unsure if an object vanished? Hold the <strong>00:00 Baseline Snapshot [Tab]</strong> to locate where it stood, then hold on that empty spot.",
-      "After midnight, if a voice begs outside your booth door, NEVER answer and NEVER open it. Check <strong>CAM 06</strong>.",
-      "If 2+ anomalies are active and you hear creaking overhead, <strong>tilt your head UP at the booth ceiling</strong> to check the red talisman and attic hatch.",
-      "Reaching <strong>Wrong 3/3</strong> or <strong>4 active anomalies</strong> triggers a booth breach! Spin to the <strong>Buddha Altar (180°)</strong> and hold prayer until the chant completes (<strong>2 candles/night</strong>).",
+      "After midnight, NEVER answer voices outside your booth door (check <strong>CAM 06</strong>) and watch the red talisman on your booth ceiling.",
+      "Exceeding your mistake limit or letting <strong>4 anomalies</strong> pile up triggers a breach! Spin to the <strong>Buddha Altar (180°)</strong> and hold prayer until the chant completes.",
     ],
     wallRulesScrawl: "⚠ NEVER answer the 3 AM voice! And if wet footprints appear upside-down on your ceiling... clear the cameras fast!",
     wallRulesSig: "— Uncle Sommai (Head Night Guard)",
@@ -193,24 +308,62 @@ const I18N = {
     patrolTip: "Opening patrol: memorize the normal state of all 6 cameras",
     rules: [
       "Swipe / drag to look <strong>360° + UP at the ceiling</strong> (<strong>A, D, W, S</strong>) inside your booth, and <strong>tap the CRT Monitor</strong> to inspect cams 1–6.",
-      "<strong>Direct Spot Reporting:</strong> Press & hold directly on any anomaly or missing object's spot until the ring completes (release early to cancel).",
-      "<strong>If ghosts breach!</strong> Spin <strong>180°</strong> to the Buddha Altar and HOLD prayer until the spoken chant finishes (2 candles/night).",
+      "<strong>Point-and-Hold &amp; IR Ghosts:</strong> Hold directly on anomalies to banish them — if a camera mic picks up eerie audio in an empty room, press <strong>IR [N]</strong> to reveal hidden ghosts!",
+      "<strong>If ghosts breach!</strong> Spin <strong>180°</strong> to the Buddha Altar to pray aloud, and unlock all <strong>27 Soi 13 Case Files</strong>.",
     ],
     startQuick: "Start Shift — Quick (~3 min)",
     startStd: "Standard Shift (~6 min)",
+    startManiac: "Maniac Shift (1 Mistake Kills!)",
+    openCompendiumBtn: (n, tot) => `Soi 13 Case Files (${n}/${tot})`,
+    openSettingsBtn: "Audio & Camera Settings",
+    openMusicBtn: "Thai BGM / Music Flow",
+    seedLabel: "Challenge Shift Seed:",
+    seedPlaceholder: "Leave blank for random (e.g. SOI13)",
     replayQuick: "Replay Quick (~3 min)",
     replayStd: "Replay Standard (~6 min)",
-    foot: "Mobile & PC Ready • Hold directly on anomalies • Tab Baseline Ref • G Wall Rules • M Mute",
+    replayManiac: "Try Maniac Shift!",
+    endOpenCompendium: "Open Case Files",
+    foot: "Mobile & PC Ready • Hold on anomalies • N IR Night Vision • C Case Files • O Audio Settings",
+    compTitle: "Soi 13 Paranormal Case Files",
+    compProgress: (n, tot, wins) => `Evidence Recorded: ${n} / ${tot} Cases • Shifts Survived: ${wins}`,
+    compAllFilter: (tot) => `ALL (${tot})`,
+    compLockedBadge: "??? • UNRECORDED ANOMALY",
+    compLockedName: "Unclassified Phenomenon",
+    compLockedLore: (camCode, isIr) =>
+      isIr
+        ? `Abnormal microphone audio reported on ${camCode}... Try toggling IR Night Vision [N] when you hear disembodied sounds.`
+        : `No CCTV evidence captured on ${camCode} yet. Spot and banish this anomaly during a night shift to unlock its backstory.`,
+    compClearedCount: (c) => `Total Times Banished: ${c}`,
+    compLockedCount: "Status: Undiscovered",
+    settingsTitle: "Audio Mixer & Booth Camera",
+    settingsSub: "4-channel volume control & anti-motion-sickness optics (auto-saved)",
+    volMaster: "Master Volume",
+    volBgm: "Thai Classical BGM",
+    volSfx: "Ghosts & Horror SFX",
+    volRadio: "Walkie-Talkie Radio",
+    settingsFov: "Guard Booth FOV Zoom",
+    settingsMusicBtn: "Music Flow Track Loader [F]",
+    settingsDoneBtn: "Save & Resume [O / Esc]",
+    closeTxt: "Close [Esc]",
     winBadge: "Shift Survived",
     winHeading: "06:00 AM — Dawn Breaks",
     loseBadge: "Booth Breached",
     loseHeading: "You didn't make it...",
     loseThreatReason: "Four anomalies piled up and you couldn't finish praying in time.",
-    loseMistakeReason: "Three false reports overloaded the booth protections.",
+    loseMistakeReason: "False reports overloaded the booth protections.",
     loseBossReason: (name) => `Lethal boss threat reached you: ${name}`,
+    twistKicker: "DESK DRAWER EVIDENCE • SOI 13 POLICE CORONER CLIPPING",
+    twistBody:
+      "Opening the desk drawer to sign the morning logbook, you uncover a yellowed clipping: “13 AUG 2546 (1 Year Ago) — Head Night Guard Mr. Sommai found deceased inside Srisuk Dormitory guard booth at 03:13 AM.” ...Glancing down at the walkie-talkie on your desk, you realize its rear battery compartment has been empty all night.",
+    twistTeaser: "TO BE CONTINUED — Night 2: Abandoned Canal Warehouse & Spirit Shrine (Full Steam Version Coming Soon)",
+    unlockBannerNew: (newly, total, maxTot) => `Unlocked ${newly} new Case File(s) this shift! (${total}/${maxTot} collected)`,
+    unlockBannerStatus: (total, maxTot) => `Soi 13 Case Files Progress: ${total}/${maxTot}`,
     flashOk: (cat) => `Anomaly Cleared (${cat})`,
+    flashMimicEcho: "Residual spectral backlash... Anomaly banished!",
+    flashNeedIR: "Invisible to normal lens! Toggle IR [N] to lock onto spirit!",
     flashFail: "Nothing unusual at this spot!",
     flashPraySave: (n) => `Sacred chant banished ${n} anomaly(s)!`,
+    rankManiac: "Soi 13 Maniac Survivor",
     rankTop: "Sai-Sin Master",
     rankMid: "Sharp Night Guard",
     rankLow: "Barely Survived",
@@ -228,18 +381,29 @@ const audio = new HorrorAudio();
 
 const state = {
   lang: "th",
-  phase: "title", // title | playing | jumpscare | ended
+  phase: "title", // title | intro | playing | jumpscare | ended
   viewMode: "booth", // booth | monitor
   modeKey: "quick",
+  shiftSeed: "",
+  rng: () => Math.random(),
+  maxMistakes: 3,
+  maxCandles: 2,
+
   yaw: 0, // 0..360°
   pitch: 0, // -20° (down) .. +45° (look up at ceiling!)
-  fov: loadSavedFov(), // 50° narrow zoom .. 105° ultra-wide
+  fov: loadSavedFov(),
   targetFov: loadSavedFov(),
   comfortMode: loadSavedComfort(),
   targetYaw: null,
   targetPitch: null,
   monitorZoom: 0,
-  zoomTransition: null, // "entering" | "exiting" | null
+  zoomTransition: null,
+
+  compendium: loadCompendium(),
+  compendiumFilter: "all",
+  compendiumSelectedId: ANOMALIES[0].id,
+  compendiumDemoPreview: false,
+  newlyUnlockedThisShift: 0,
 
   keysHeld: new Set(),
   activeTouches: new Map(),
@@ -258,20 +422,22 @@ const state = {
   dragStartPitch: 0,
   prayButtonHeld: false,
 
-  // Spatial Point-and-Hold state in Monitor mode
-  spotHold: null, // { pointerId, normX, normY, elapsedSec, progress, soundStarted }
-  spotResultFlash: null, // { normX, normY, ok, timer }
+  spotHold: null,
+  spotResultFlash: null,
   rgbClearBurst: 0,
+  residualFlash: null, // { anomalyId, timer }
+  mimicEchoUsed: false,
   wrongRecoveredTimer: 0,
 
   currentCamId: "cam01",
+  cameraViewSec: 0,
   irMode: false,
   elapsedSec: 0,
   staticBurst: 0,
   chantFlash: 0,
   powerFlicker: 0,
   doorRattle: 0,
-  nextSpawnTimer: 16,
+  nextSpawnTimer: 15,
   activeByCam: {},
   history: [],
   resolvedCount: 0,
@@ -307,13 +473,27 @@ function clampFov(deg) {
   return Math.max(FOV_MIN, Math.min(FOV_MAX, deg));
 }
 
+function getUnlockedCount() {
+  if (state.compendiumDemoPreview) return ANOMALIES.length;
+  return ANOMALIES.filter((a) => (state.compendium.counts[a.id] || 0) > 0).length;
+}
+
+function isAnomalyUnlocked(anomId) {
+  if (state.compendiumDemoPreview) return true;
+  return (state.compendium.counts[anomId] || 0) > 0;
+}
+
+function recordCompendiumClear(anomId) {
+  const prev = state.compendium.counts[anomId] || 0;
+  if (prev === 0) state.newlyUnlockedThisShift += 1;
+  state.compendium.counts[anomId] = prev + 1;
+  saveCompendium(state.compendium);
+}
+
 function setBoothFov(nextFov, instant = false) {
   const clamped = clampFov(nextFov);
   state.targetFov = clamped;
-  if (instant || isReducedMotion() || state.comfortMode) {
-    // Smooth enough on slider drag; wheel steps still interpolate gently in tick()
-    if (instant) state.fov = clamped;
-  }
+  if (instant) state.fov = clamped;
   try {
     localStorage.setItem(STORAGE_FOV_KEY, String(Math.round(clamped)));
   } catch {
@@ -337,13 +517,32 @@ function syncFovUI() {
   const rounded = Math.round(state.targetFov);
   const slider = el("fov-slider");
   if (slider && Number(slider.value) !== rounded) slider.value = String(rounded);
+  const settingsFov = el("settings-fov-slider");
+  if (settingsFov && Number(settingsFov.value) !== rounded) settingsFov.value = String(rounded);
+  const settingsFovVal = el("val-settings-fov");
+  if (settingsFovVal) settingsFovVal.textContent = `${rounded}°`;
   const valBtn = el("btn-fov-reset");
   if (valBtn) valBtn.textContent = `${rounded}°`;
-  const comfortBtn = el("btn-comfort");
-  if (comfortBtn) {
-    comfortBtn.textContent = state.comfortMode ? dict.comfortOn : dict.comfortOff;
-    comfortBtn.classList.toggle("active", state.comfortMode);
-  }
+
+  const comfortTxt = state.comfortMode ? dict.comfortOn : dict.comfortOff;
+  ["btn-comfort", "btn-settings-comfort"].forEach((id) => {
+    const node = el(id);
+    if (node) {
+      node.textContent = comfortTxt;
+      node.classList.toggle("active", state.comfortMode);
+    }
+  });
+}
+
+function syncAudioSlidersUI() {
+  const vols = audio.getVolumes();
+  ["master", "bgm", "sfx", "radio"].forEach((ch) => {
+    const pct = Math.round((vols[ch] ?? 0.85) * 100);
+    const input = el(`vol-${ch}`);
+    const valNode = el(`val-vol-${ch}`);
+    if (input) input.value = String(pct);
+    if (valNode) valNode.textContent = `${pct}%`;
+  });
 }
 
 function angleDiff(a, b) {
@@ -377,7 +576,7 @@ function showFeedback(text, kind) {
   const box = el("feedback-flash");
   box.textContent = text;
   box.className = `feedback-flash ${kind}`;
-  state.feedbackTimer = 1.65;
+  state.feedbackTimer = 1.85;
 }
 
 function showRadioCall(key) {
@@ -414,6 +613,21 @@ function triggerDoorGhost(variantIdx = 0, rattleSec = 1.8) {
   });
 }
 
+function syncCameraMicAudio() {
+  if (
+    state.phase === "playing" &&
+    state.viewMode === "monitor" &&
+    !state.crisis &&
+    !isAnyOverlayPauseOpen()
+  ) {
+    const active = state.activeByCam[state.currentCamId];
+    const anom = active ? ANOMALY_BY_ID[active.anomalyId] : null;
+    audio.setCameraMicCue(anom && anom.audioCue ? anom.audioCue : null);
+  } else {
+    audio.setCameraMicCue(null);
+  }
+}
+
 function cancelSpotHold() {
   if (!state.spotHold) return;
   state.spotHold = null;
@@ -424,23 +638,210 @@ function isRulesModalOpen() {
   return !el("overlay-rules").classList.contains("hidden");
 }
 
+function isSettingsModalOpen() {
+  return !el("overlay-settings").classList.contains("hidden");
+}
+
+function isCompendiumModalOpen() {
+  return !el("overlay-compendium").classList.contains("hidden");
+}
+
+function isAnyOverlayPauseOpen() {
+  return isRulesModalOpen() || isSettingsModalOpen() || isCompendiumModalOpen();
+}
+
 function openRulesModal() {
   audio.unlock();
   stopPrayer();
   cancelSpotHold();
   audio.playPaperRustle(true);
   el("overlay-rules").classList.remove("hidden");
+  syncCameraMicAudio();
 }
 
 function closeRulesModal() {
   if (!isRulesModalOpen()) return;
   audio.playPaperRustle(false);
   el("overlay-rules").classList.add("hidden");
+  syncCameraMicAudio();
 }
 
 function toggleRulesModal() {
   if (isRulesModalOpen()) closeRulesModal();
   else openRulesModal();
+}
+
+function openSettingsModal() {
+  audio.unlock();
+  stopPrayer();
+  cancelSpotHold();
+  syncAudioSlidersUI();
+  syncFovUI();
+  el("overlay-settings").classList.remove("hidden");
+  syncCameraMicAudio();
+}
+
+function closeSettingsModal() {
+  if (!isSettingsModalOpen()) return;
+  el("overlay-settings").classList.add("hidden");
+  syncCameraMicAudio();
+}
+
+function toggleSettingsModal() {
+  if (isSettingsModalOpen()) closeSettingsModal();
+  else openSettingsModal();
+}
+
+// ============================================================================
+// ANOMALY COMPENDIUM ("แฟ้มคดีผีซอย 13")
+// ============================================================================
+function renderCompendiumUI() {
+  const dict = I18N[state.lang];
+  const unlockedTotal = getUnlockedCount();
+  el("compendium-title").textContent = dict.compTitle;
+  el("compendium-progress").textContent = dict.compProgress(
+    unlockedTotal,
+    ANOMALIES.length,
+    state.compendium.shiftsWon
+  );
+  el("btn-close-compendium").textContent = dict.closeTxt;
+
+  // Filter tabs
+  const filterWrap = el("compendium-filters");
+  filterWrap.innerHTML = "";
+  const tabs = [
+    { id: "all", label: dict.compAllFilter(ANOMALIES.length) },
+    ...CAMERAS.map((c) => {
+      const camAnoms = ANOMALIES.filter((a) => a.cameraId === c.id);
+      const camUnlocked = camAnoms.filter((a) => isAnomalyUnlocked(a.id)).length;
+      return { id: c.id, label: `${c.code} (${camUnlocked}/${camAnoms.length})` };
+    }),
+  ];
+  tabs.forEach((tab) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = `comp-filter-btn${state.compendiumFilter === tab.id ? " active" : ""}`;
+    b.textContent = tab.label;
+    b.addEventListener("click", () => {
+      state.compendiumFilter = tab.id;
+      const filtered = ANOMALIES.filter((a) => tab.id === "all" || a.cameraId === tab.id);
+      if (filtered.length && !filtered.some((a) => a.id === state.compendiumSelectedId)) {
+        state.compendiumSelectedId = filtered[0].id;
+      }
+      renderCompendiumUI();
+    });
+    filterWrap.appendChild(b);
+  });
+
+  // Grid items
+  const filteredList = ANOMALIES.filter(
+    (a) => state.compendiumFilter === "all" || a.cameraId === state.compendiumFilter
+  );
+  const grid = el("compendium-grid");
+  grid.innerHTML = "";
+
+  filteredList.forEach((anom) => {
+    const unlocked = isAnomalyUnlocked(anom.id);
+    const cam = CAMERA_BY_ID[anom.cameraId];
+    const card = document.createElement("button");
+    card.type = "button";
+    card.className = `comp-item${unlocked ? "" : " locked"}${anom.id === state.compendiumSelectedId ? " selected" : ""}`;
+
+    const thumbWrap = document.createElement("div");
+    thumbWrap.className = "comp-thumb-wrap";
+    if (unlocked) {
+      const cnv = document.createElement("canvas");
+      cnv.width = 240;
+      cnv.height = 135;
+      renderer.renderAnomalyEvidenceToCanvas(cnv, anom, state.lang);
+      thumbWrap.appendChild(cnv);
+    } else {
+      const mask = document.createElement("div");
+      mask.className = "comp-thumb-locked";
+      mask.innerHTML = `<span>???</span><span>${cam.code}</span>`;
+      thumbWrap.appendChild(mask);
+    }
+
+    const tagRow = document.createElement("div");
+    tagRow.className = "comp-tag-row";
+    const badgeHtml = anom.isBoss
+      ? `<span class="comp-pill-boss">BOSS</span>`
+      : anom.irOnly
+        ? `<span class="comp-pill-ir">IR [N]</span>`
+        : `<span>${CATEGORY_BY_ID[anom.category]?.[state.lang] || anom.category}</span>`;
+    tagRow.innerHTML = `<span>${cam.code}</span>${badgeHtml}`;
+
+    const titleDiv = document.createElement("div");
+    titleDiv.className = "comp-item-title";
+    titleDiv.textContent = unlocked
+      ? (state.lang === "en" ? anom.en : anom.th)
+      : dict.compLockedName;
+
+    card.appendChild(thumbWrap);
+    card.appendChild(tagRow);
+    card.appendChild(titleDiv);
+    card.addEventListener("click", () => {
+      state.compendiumSelectedId = anom.id;
+      renderCompendiumUI();
+    });
+    grid.appendChild(card);
+  });
+
+  // Detail dossier pane
+  const sel = ANOMALY_BY_ID[state.compendiumSelectedId] || filteredList[0] || ANOMALIES[0];
+  const selUnlocked = isAnomalyUnlocked(sel.id);
+  const selCam = CAMERA_BY_ID[sel.cameraId];
+  const selCat = CATEGORY_BY_ID[sel.category];
+  const previewCanvas = el("compendium-preview-canvas");
+  const lockedMask = el("compendium-locked-mask");
+
+  if (selUnlocked) {
+    lockedMask.classList.add("hidden");
+    renderer.renderAnomalyEvidenceToCanvas(previewCanvas, sel, state.lang);
+    el("compendium-detail-meta").textContent =
+      `${selCam.code} • ${state.lang === "en" ? selCam.en : selCam.th} • ${selCat ? (state.lang === "en" ? selCat.en : selCat.th) : ""}`;
+    el("compendium-detail-name").textContent = state.lang === "en" ? sel.en : sel.th;
+    el("compendium-detail-lore").textContent = state.lang === "en" ? sel.loreEn : sel.loreTh;
+    const clearN = state.compendiumDemoPreview ? Math.max(1, state.compendium.counts[sel.id] || 1) : (state.compendium.counts[sel.id] || 1);
+    el("compendium-detail-count").textContent = dict.compClearedCount(clearN);
+  } else {
+    const pctx = previewCanvas.getContext("2d");
+    pctx.fillStyle = "#080b0a";
+    pctx.fillRect(0, 0, previewCanvas.width, previewCanvas.height);
+    el("compendium-locked-badge").textContent = dict.compLockedBadge;
+    lockedMask.classList.remove("hidden");
+    el("compendium-detail-meta").textContent = `${selCam.code} • ${state.lang === "en" ? selCam.en : selCam.th}`;
+    el("compendium-detail-name").textContent = dict.compLockedName;
+    el("compendium-detail-lore").textContent = dict.compLockedLore(selCam.code, Boolean(sel.irOnly));
+    el("compendium-detail-count").textContent = dict.compLockedCount;
+  }
+}
+
+function openCompendiumModal() {
+  audio.unlock();
+  stopPrayer();
+  cancelSpotHold();
+  audio.playPaperRustle(true);
+  // Auto-select first unlocked anomaly if current selection is locked
+  if (!isAnomalyUnlocked(state.compendiumSelectedId)) {
+    const firstUnl = ANOMALIES.find((a) => isAnomalyUnlocked(a.id));
+    if (firstUnl) state.compendiumSelectedId = firstUnl.id;
+  }
+  renderCompendiumUI();
+  el("overlay-compendium").classList.remove("hidden");
+  syncCameraMicAudio();
+}
+
+function closeCompendiumModal() {
+  if (!isCompendiumModalOpen()) return;
+  audio.playPaperRustle(false);
+  el("overlay-compendium").classList.add("hidden");
+  syncCameraMicAudio();
+}
+
+function toggleCompendiumModal() {
+  if (isCompendiumModalOpen()) closeCompendiumModal();
+  else openCompendiumModal();
 }
 
 function toggleFullscreen() {
@@ -505,7 +906,7 @@ function openMusicModal() {
 
 function closeMusicModal() {
   el("overlay-music").classList.add("hidden");
-  if (state.phase === "title") audio.setMusicState("title");
+  if (state.phase === "title" || state.phase === "intro") audio.setMusicState("title");
   else if (state.phase === "playing") audio.setMusicState(audio.bossActive || state.crisis ? "boss" : "ambient");
   else audio.setMusicState("stop");
 }
@@ -527,15 +928,25 @@ function buildStaticControls() {
   });
 }
 
+function syncCompendiumCountsUI() {
+  const dict = I18N[state.lang];
+  const unl = getUnlockedCount();
+  const tot = ANOMALIES.length;
+  el("btn-open-compendium").textContent = dict.openCompendiumBtn(unl, tot);
+  el("btn-compendium-hud").textContent = dict.compendiumHud(unl, tot);
+}
+
 function applyLanguage() {
   const dict = I18N[state.lang];
   el("title-heading").textContent = dict.brandTitle;
   el("title-sub").textContent = dict.titleSub;
+  el("hud-mode-badge").textContent = dict.maniacBadge;
   el("lbl-fov-title").textContent = dict.fovTitle;
   el("btn-fov-narrow").textContent = dict.fovNarrow;
   el("btn-fov-wide").textContent = dict.fovWide;
   el("lbl-chant-title").textContent = dict.chantBtn;
   el("btn-exit-monitor").textContent = dict.exitMonitor;
+  el("btn-settings-hud").textContent = dict.settingsHud;
   el("monitor-hint").textContent = dict.monitorHint;
   el("cmp-0").textContent = dict.cmp0;
   el("cmp-ceil").textContent = dict.cmpCeil;
@@ -551,12 +962,29 @@ function applyLanguage() {
   el("briefing-rules").innerHTML = dict.rules.map((r) => `<li>${r}</li>`).join("");
   el("btn-start-quick").textContent = dict.startQuick;
   el("btn-start-std").textContent = dict.startStd;
+  el("btn-start-maniac").textContent = dict.startManiac;
+  el("btn-open-settings").textContent = dict.openSettingsBtn;
+  el("btn-open-music-modal").textContent = dict.openMusicBtn;
+  el("lbl-shift-seed").textContent = dict.seedLabel;
+  el("input-shift-seed").placeholder = dict.seedPlaceholder;
+
   el("btn-replay-quick").textContent = dict.replayQuick;
   el("btn-replay-std").textContent = dict.replayStd;
+  el("btn-replay-maniac").textContent = dict.replayManiac;
+  el("btn-end-compendium").textContent = dict.endOpenCompendium;
   el("title-foot").textContent = dict.foot;
   el("end-log-title").textContent = dict.endLogTitle;
   el("patrol-toast").textContent = dict.patrolTip;
 
+  // Cold-open handover intro slip
+  el("intro-kicker").textContent = dict.introKicker;
+  el("intro-heading").textContent = dict.introHeading;
+  el("intro-body").innerHTML = dict.introParagraphs.map((p) => `<p>${p}</p>`).join("");
+  el("intro-note-warn").textContent = dict.introWarn;
+  el("intro-sig").textContent = dict.introSig;
+  el("btn-begin-shift").textContent = dict.introBeginBtn;
+
+  // Wall rules
   el("wall-rules-kicker").textContent = dict.wallRulesKicker;
   el("wall-rules-heading").textContent = dict.wallRulesHeading;
   el("wall-rules-list").innerHTML = dict.wallRulesItems.map((item) => `<li>${item}</li>`).join("");
@@ -564,10 +992,24 @@ function applyLanguage() {
   el("wall-rules-sig").textContent = dict.wallRulesSig;
   el("btn-close-rules").textContent = dict.wallRulesClose;
 
+  // Settings modal
+  el("settings-title").textContent = dict.settingsTitle;
+  el("settings-sub").textContent = dict.settingsSub;
+  el("lbl-vol-master").textContent = dict.volMaster;
+  el("lbl-vol-bgm").textContent = dict.volBgm;
+  el("lbl-vol-sfx").textContent = dict.volSfx;
+  el("lbl-vol-radio").textContent = dict.volRadio;
+  el("lbl-settings-fov").textContent = dict.settingsFov;
+  el("btn-settings-music").textContent = dict.settingsMusicBtn;
+  el("btn-close-settings").textContent = dict.settingsDoneBtn;
+  el("btn-close-settings-top").textContent = dict.closeTxt;
+
   const toggleTxt = state.lang === "th" ? "EN" : "ไทย";
   el("btn-lang").textContent = toggleTxt;
   el("btn-lang-modal").textContent = toggleTxt;
 
+  syncCompendiumCountsUI();
+  if (isCompendiumModalOpen()) renderCompendiumUI();
   buildStaticControls();
   updateMusicStatusUI();
   syncFullscreenButton();
@@ -586,6 +1028,7 @@ function enterMonitor() {
   stopPrayer();
   cancelSpotHold();
   closeRulesModal();
+  state.cameraViewSec = 0;
   if (isReducedMotion()) {
     state.viewMode = "monitor";
     state.monitorZoom = 0;
@@ -593,6 +1036,7 @@ function enterMonitor() {
     state.pitch = 0;
     state.staticBurst = 0.22;
     audio.playCamSwitch();
+    syncCameraMicAudio();
     syncHUD();
     return;
   }
@@ -608,6 +1052,7 @@ function exitMonitor() {
   cancelSpotHold();
   state.viewMode = "booth";
   state.referenceHeld = false;
+  audio.setCameraMicCue(null);
   if (isReducedMotion()) {
     state.monitorZoom = 0;
     state.zoomTransition = null;
@@ -644,8 +1089,10 @@ function switchCamera(camId) {
   if (state.currentCamId === camId && state.staticBurst <= 0) return;
   cancelSpotHold();
   state.currentCamId = camId;
+  state.cameraViewSec = 0;
   state.staticBurst = 0.24;
   audio.playCamSwitch();
+  syncCameraMicAudio();
   syncHUD();
 }
 
@@ -669,6 +1116,9 @@ function toggleMute() {
   if (audio.muted) {
     audio.stopPrayerChant(false);
     audio.stopSpotHold();
+    audio.setCameraMicCue(null);
+  } else {
+    syncCameraMicAudio();
   }
   syncHUD();
 }
@@ -699,7 +1149,7 @@ function completePrayer() {
   state.chantsUsed += 1;
   state.chantFlash = 1.0;
   if (state.crisis && state.crisis.reason === "mistake") {
-    state.mistakeCount = Math.max(0, MAX_MISTAKES - 1);
+    state.mistakeCount = Math.max(0, state.maxMistakes - 1);
   }
   state.crisis = null;
   state.doorRattle = 0;
@@ -714,11 +1164,14 @@ function completePrayer() {
   const otherIds = camIds.filter((cid) => !bossIds.includes(cid));
   let cleared = 0;
   [...bossIds, ...otherIds.slice(0, 2)].forEach((cid) => {
-    markHistoryCleared(state.activeByCam[cid].anomalyId);
+    const aid = state.activeByCam[cid].anomalyId;
+    markHistoryCleared(aid);
+    recordCompendiumClear(aid);
     delete state.activeByCam[cid];
     state.resolvedCount += 1;
     cleared += 1;
   });
+  syncCompendiumCountsUI();
 
   if (Object.keys(state.activeByCam).length < 3) {
     state.threeThreatWarned = false;
@@ -732,11 +1185,14 @@ function completePrayer() {
 function triggerBreachCrisis(reason, bossAnomaly = null) {
   if (state.crisis || state.phase !== "playing") return;
   cancelSpotHold();
+  audio.setCameraMicCue(null);
   if (state.prayerCharges <= 0) {
     endShift(false, reason, bossAnomaly);
     return;
   }
   closeRulesModal();
+  closeSettingsModal();
+  closeCompendiumModal();
   state.viewMode = "booth";
   state.monitorZoom = 0;
   state.zoomTransition = null;
@@ -760,13 +1216,23 @@ function triggerBreachCrisis(reason, bossAnomaly = null) {
   syncHUD();
 }
 
-function startShift(modeKey) {
+function prepareShiftIntro(modeKey) {
   audio.unlock();
   stopPrayer(false);
   cancelSpotHold();
   closeRulesModal();
+  closeSettingsModal();
+  closeCompendiumModal();
+
+  const cfg = MODES[modeKey] || MODES.quick;
+  const rawSeed = (el("input-shift-seed")?.value || "").trim().toUpperCase();
+  state.shiftSeed = rawSeed;
+  state.rng = createSeededRng(rawSeed);
   state.modeKey = modeKey;
-  state.phase = "playing";
+  state.maxMistakes = cfg.maxMistakes;
+  state.maxCandles = cfg.candles;
+
+  state.phase = "intro";
   state.viewMode = "booth";
   state.yaw = 0;
   state.pitch = 0;
@@ -777,20 +1243,25 @@ function startShift(modeKey) {
   state.prayButtonHeld = false;
   state.spotResultFlash = null;
   state.rgbClearBurst = 0;
+  state.residualFlash = null;
+  state.mimicEchoUsed = false;
+  state.newlyUnlockedThisShift = 0;
   state.wrongRecoveredTimer = 0;
   state.currentCamId = "cam01";
+  state.cameraViewSec = 0;
+  state.irMode = false;
   state.elapsedSec = 0;
   state.staticBurst = 0.2;
   state.chantFlash = 0;
   state.powerFlicker = 0;
   state.doorRattle = 0;
-  state.nextSpawnTimer = MODES[modeKey].safeWindowSec;
+  state.nextSpawnTimer = cfg.safeWindowSec;
   state.activeByCam = {};
   state.history = [];
   state.resolvedCount = 0;
   state.mistakeCount = 0;
   state.totalMistakes = 0;
-  state.prayerCharges = 2;
+  state.prayerCharges = cfg.candles;
   state.chantsUsed = 0;
   state.prayerProgress = 0;
   state.crisis = null;
@@ -809,13 +1280,25 @@ function startShift(modeKey) {
   el("feedback-flash").classList.add("hidden");
   el("radio-toast").classList.add("hidden");
   el("door-toast").classList.add("hidden");
+  el("overlay-intro").classList.remove("hidden");
 
+  audio.setCameraMicCue(null);
   audio.setBossHeartbeat(false);
+  audio.playPaperRustle(true);
+  syncHUD();
+}
+
+function beginActiveShiftFromIntro() {
+  if (state.phase !== "intro") return;
+  audio.unlock();
+  audio.playPaperRustle(false);
+  el("overlay-intro").classList.add("hidden");
+  state.phase = "playing";
   audio.setMusicState("ambient");
   audio.playCamSwitch();
   setTimeout(() => {
     if (state.phase === "playing") showRadioCall("intro");
-  }, 1000);
+  }, 850);
   syncHUD();
 }
 
@@ -823,10 +1306,10 @@ function pickNextAnomaly() {
   const freeCams = CAMERAS.map((c) => c.id).filter((id) => !state.activeByCam[id]);
   if (!freeCams.length) return null;
   const progress = state.elapsedSec / MODES[state.modeKey].durationSec;
-  const allowBoss = progress >= 0.22;
+  const allowBoss = progress >= 0.20;
   const pool = ANOMALIES.filter((a) => freeCams.includes(a.cameraId) && (allowBoss || !a.isBoss));
   if (!pool.length) return null;
-  return pool[Math.floor(Math.random() * pool.length)];
+  return pool[Math.floor(state.rng() * pool.length)];
 }
 
 function spawnAnomaly(forceNonBoss = false) {
@@ -834,7 +1317,7 @@ function spawnAnomaly(forceNonBoss = false) {
   if (forceNonBoss && chosen && chosen.isBoss) {
     const freeCams = CAMERAS.map((c) => c.id).filter((id) => !state.activeByCam[id]);
     const safePool = ANOMALIES.filter((a) => freeCams.includes(a.cameraId) && !a.isBoss);
-    if (safePool.length) chosen = safePool[Math.floor(Math.random() * safePool.length)];
+    if (safePool.length) chosen = safePool[Math.floor(state.rng() * safePool.length)];
   }
   if (!chosen) return;
 
@@ -852,6 +1335,8 @@ function spawnAnomaly(forceNonBoss = false) {
 
   if (state.viewMode === "monitor" && chosen.cameraId === state.currentCamId) {
     state.staticBurst = 0.2;
+    state.cameraViewSec = 0;
+    syncCameraMicAudio();
   }
   if (chosen.isBoss && !state.bossRadioPlayed) {
     state.bossRadioPlayed = true;
@@ -890,7 +1375,6 @@ function isSpotInsideAnomaly(anom, normX, normY) {
   return anom.hitZones.some((z) => {
     const dx = (normX - z.x) / Math.max(0.06, z.rx);
     const dy = (normY - z.y) / Math.max(0.06, z.ry);
-    // Smooth rounded super-ellipse check (forgives corners & mobile thumb offset!)
     return (dx * dx + dy * dy) <= 1.22 || (Math.abs(dx) <= 1.05 && Math.abs(dy) <= 1.05);
   });
 }
@@ -903,15 +1387,25 @@ function completeSpotReport(normX, normY) {
   const anom = active ? ANOMALY_BY_ID[active.anomalyId] : null;
   const dict = I18N[state.lang];
 
+  // IR-Only ghost protection: must switch on IR [N] to expose and banish spectral entities!
+  if (anom && anom.irOnly && !state.irMode && isSpotInsideAnomaly(anom, normX, normY)) {
+    state.spotResultFlash = { normX, normY, ok: false, timer: 0.45 };
+    audio.playIRToggle(true);
+    showFeedback(dict.flashNeedIR, "err");
+    return;
+  }
+
   if (anom && isSpotInsideAnomaly(anom, normX, normY)) {
     delete state.activeByCam[state.currentCamId];
     markHistoryCleared(anom.id);
+    recordCompendiumClear(anom.id);
+    syncCompendiumCountsUI();
+
     state.resolvedCount += 1;
     state.rgbClearBurst = 0.42;
     state.staticBurst = 0.28;
     state.spotResultFlash = { normX, normY, ok: true, timer: 0.55 };
 
-    // Kritsana-style reward: sharp true-positive report recovers 1 previous mistake!
     if (state.mistakeCount > 0) {
       state.mistakeCount -= 1;
       state.wrongRecoveredTimer = 1.4;
@@ -920,15 +1414,35 @@ function completeSpotReport(normX, normY) {
       state.threeThreatWarned = false;
     }
 
+    syncCameraMicAudio();
     audio.playReportSuccess();
-    const cat = CATEGORY_BY_ID[anom.category];
-    const catName = cat ? (state.lang === "en" ? cat.en : cat.th) : anom.category;
-    showFeedback(dict.flashOk(catName), "ok");
+
+    // Once-per-shift unsettling Residual Mimic Echo flash on mid-shift ghost clear!
+    if (
+      !state.mimicEchoUsed &&
+      !isReducedMotion() &&
+      state.resolvedCount >= 2 &&
+      !anom.isBoss &&
+      (anom.category === "ghost" || anom.category === "intruder")
+    ) {
+      state.mimicEchoUsed = true;
+      setTimeout(() => {
+        if (state.phase === "playing" && state.viewMode === "monitor") {
+          state.residualFlash = { anomalyId: anom.id, timer: 0.28 };
+          audio.playResidualMimicSting();
+          showFeedback(dict.flashMimicEcho, "ok");
+        }
+      }, 240);
+    } else {
+      const cat = CATEGORY_BY_ID[anom.category];
+      const catName = cat ? (state.lang === "en" ? cat.en : cat.th) : anom.category;
+      showFeedback(dict.flashOk(catName), "ok");
+    }
     syncHUD();
     return;
   }
 
-  // False report (clicked normal area or wrong spot)
+  // False report
   state.mistakeCount += 1;
   state.totalMistakes += 1;
   state.spotResultFlash = { normX, normY, ok: false, timer: 0.55 };
@@ -936,7 +1450,7 @@ function completeSpotReport(normX, normY) {
   showFeedback(dict.flashFail, "err");
   syncHUD();
 
-  if (state.mistakeCount >= MAX_MISTAKES) {
+  if (state.mistakeCount >= state.maxMistakes) {
     triggerBreachCrisis("mistake");
   }
 }
@@ -954,7 +1468,7 @@ function _selectKillerEntity(bossAnomaly) {
 
   const entityPick =
     activeAnoms.find((a) => a.isBoss) ||
-    activeAnoms.find((a) => a.category === "ghost" && a.id !== "c1_wet_footprints") ||
+    activeAnoms.find((a) => a.category === "ghost" && !a.irOnly && a.id !== "c1_wet_footprints") ||
     activeAnoms.find((a) => a.category === "intruder") ||
     activeAnoms.find((a) => a.id === "c5_nangram_neck" || a.id === "c3_kumarn_desk");
 
@@ -965,7 +1479,7 @@ function _selectKillerEntity(bossAnomaly) {
     };
   }
 
-  const firstGender = activeAnoms[0]?.killerGender || (Math.random() < 0.5 ? "female" : "male");
+  const firstGender = activeAnoms[0]?.killerGender || (state.rng() < 0.5 ? "female" : "male");
   return {
     scareId: firstGender === "male" ? "c2_pret_boss" : "c5_nangram_boss",
     gender: firstGender,
@@ -977,6 +1491,9 @@ function endShift(won, reason = "victory", bossAnomaly = null) {
   stopPrayer(false);
   cancelSpotHold();
   closeRulesModal();
+  closeSettingsModal();
+  closeCompendiumModal();
+  audio.setCameraMicCue(null);
   state.prayButtonHeld = false;
   state.crisis = null;
   state.zoomTransition = null;
@@ -1005,24 +1522,41 @@ function _showEndModal(won, reason = "victory", bossAnomaly = null) {
   const card = el("end-card");
   card.className = `end-card ${won ? "victory" : "jumpscare"}`;
 
+  const twistBox = el("end-twist-box");
+  const unlockBanner = el("end-unlock-banner");
+
   if (won) {
+    state.compendium.shiftsWon += 1;
+    if (state.modeKey === "maniac") state.compendium.maniacWon += 1;
+    saveCompendium(state.compendium);
+    syncCompendiumCountsUI();
+
     audio.setMusicState("title");
     audio.playVictory();
     setTimeout(() => {
       if (state.phase === "ended") showRadioCall("dawn");
-    }, 900);
+    }, 850);
     const rank =
-      state.totalMistakes === 0 && state.chantsUsed <= 1
-        ? dict.rankTop
-        : state.totalMistakes <= 2
-          ? dict.rankMid
-          : dict.rankLow;
-    el("end-badge").textContent = `${dict.winBadge} • ${rank}`;
+      state.modeKey === "maniac"
+        ? dict.rankManiac
+        : state.totalMistakes === 0 && state.chantsUsed <= 1
+          ? dict.rankTop
+          : state.totalMistakes <= 2
+            ? dict.rankMid
+            : dict.rankLow;
+    const seedSuffix = state.shiftSeed ? ` • SEED: ${state.shiftSeed}` : "";
+    el("end-badge").textContent = `${dict.winBadge} • ${rank}${seedSuffix}`;
     el("end-heading").textContent = dict.winHeading;
     el("end-summary").textContent = state.lang === "en"
-      ? "Sunlight reached Soi 13. You survived the full night shift."
-      : "แสงเช้าสาดเข้าซอย 13 แล้ว คุณเอาตัวรอดตลอดกะดึกได้สำเร็จ";
+      ? "Sunlight reached Soi 13. You survived the night shift... until you opened the desk drawer."
+      : "แสงเช้าสาดเข้าซอย 13 คุณรอดพ้นกะดึกมาได้... จนกระทั่งเปิดลิ้นชักโต๊ะเพื่อเซ็นสมุดออกเวร";
+
+    el("end-twist-kicker").textContent = dict.twistKicker;
+    el("end-twist-body").textContent = dict.twistBody;
+    el("end-twist-teaser").textContent = dict.twistTeaser;
+    twistBox.classList.remove("hidden");
   } else {
+    twistBox.classList.add("hidden");
     el("end-badge").textContent = dict.loseBadge;
     el("end-heading").textContent = dict.loseHeading;
     el("end-summary").textContent =
@@ -1032,6 +1566,12 @@ function _showEndModal(won, reason = "victory", bossAnomaly = null) {
           ? dict.loseMistakeReason
           : dict.loseThreatReason;
   }
+
+  const unlTotal = getUnlockedCount();
+  unlockBanner.textContent = state.newlyUnlockedThisShift > 0
+    ? dict.unlockBannerNew(state.newlyUnlockedThisShift, unlTotal, ANOMALIES.length)
+    : dict.unlockBannerStatus(unlTotal, ANOMALIES.length);
+  unlockBanner.classList.remove("hidden");
 
   el("end-stats").innerHTML = `
     <div class="end-stat"><span class="val">${state.resolvedCount}</span><span class="lbl">${dict.statCleared}</span></div>
@@ -1122,6 +1662,7 @@ function syncHUD() {
   document.body.classList.toggle("mode-booth", !inMonitor);
 
   el("shift-clock").textContent = formatShiftClock(state.elapsedSec, state.modeKey);
+  el("hud-mode-badge").classList.toggle("hidden", state.modeKey !== "maniac");
 
   const activeCount = Object.keys(state.activeByCam).length;
   el("threat-count").textContent = `${activeCount}/${MAX_ACTIVE_THREATS}`;
@@ -1131,9 +1672,9 @@ function syncHUD() {
     if (i < activeCount) bars[i].classList.add(activeCount >= 3 ? "danger" : "warn");
   }
 
-  el("chant-charges").textContent = dict.candlesHud(state.prayerCharges);
+  el("chant-charges").textContent = dict.candlesHud(state.prayerCharges, state.maxCandles);
   const wrongNode = el("stat-mistakes");
-  wrongNode.textContent = dict.wrongHud(state.mistakeCount);
+  wrongNode.textContent = dict.wrongHud(state.mistakeCount, state.maxMistakes);
   wrongNode.classList.toggle("recovered", state.wrongRecoveredTimer > 0);
 
   el("btn-chant").disabled = state.phase !== "playing" || state.prayerCharges <= 0;
@@ -1181,6 +1722,9 @@ function tick(nowMs) {
   state.powerFlicker = Math.max(0, state.powerFlicker - dt * 2.1);
   state.doorRattle = Math.max(0, state.doorRattle - dt);
 
+  if (state.residualFlash && state.residualFlash.timer > 0) {
+    state.residualFlash.timer = Math.max(0, state.residualFlash.timer - dt);
+  }
   if (state.wrongRecoveredTimer > 0) {
     state.wrongRecoveredTimer -= dt;
     if (state.wrongRecoveredTimer <= 0) el("stat-mistakes").classList.remove("recovered");
@@ -1216,15 +1760,17 @@ function tick(nowMs) {
     return;
   }
 
-  // Smooth CRT Monitor zoom transition (0.0 <-> 1.0)
+  // Smooth CRT Monitor zoom transition
   if (state.zoomTransition === "entering") {
     state.monitorZoom = Math.min(1, state.monitorZoom + dt / MONITOR_ZOOM_SEC);
     if (state.monitorZoom >= 1) {
       state.zoomTransition = null;
       state.monitorZoom = 0;
       state.viewMode = "monitor";
+      state.cameraViewSec = 0;
       state.staticBurst = 0.18;
       audio.playCamSwitch();
+      syncCameraMicAudio();
       syncHUD();
     }
   } else if (state.zoomTransition === "exiting") {
@@ -1236,6 +1782,10 @@ function tick(nowMs) {
     }
   }
 
+  if (state.phase === "playing" && state.viewMode === "monitor" && !isAnyOverlayPauseOpen()) {
+    state.cameraViewSec += dt;
+  }
+
   // Spatial Click/Touch-and-Hold progress in Monitor mode
   if (
     state.spotHold &&
@@ -1243,7 +1793,8 @@ function tick(nowMs) {
     state.phase === "playing" &&
     state.viewMode === "monitor" &&
     !state.crisis &&
-    !state.referenceHeld
+    !state.referenceHeld &&
+    !isAnyOverlayPauseOpen()
   ) {
     state.spotHold.elapsedSec += dt;
     state.spotHold.progress = Math.min(1, state.spotHold.elapsedSec / SPOT_HOLD_SEC);
@@ -1259,14 +1810,14 @@ function tick(nowMs) {
     }
   }
 
-  // Smooth 2-Axis (360° Yaw + Vertical Look-Up Pitch + Smooth FOV Zoom) Booth Camera
+  // Smooth Booth FOV interpolation
   if (Math.abs(state.targetFov - state.fov) > 0.05) {
     state.fov += (state.targetFov - state.fov) * Math.min(1, dt * 14.0);
   } else {
     state.fov = state.targetFov;
   }
 
-  if (state.phase === "playing" && state.viewMode === "booth") {
+  if (state.phase === "playing" && state.viewMode === "booth" && !isAnyOverlayPauseOpen()) {
     let viewChanged = false;
     const rotLerp = state.comfortMode ? 7.5 : 9.0;
     if (state.targetYaw !== null) {
@@ -1291,7 +1842,6 @@ function tick(nowMs) {
     }
 
     if (state.targetYaw === null && state.targetPitch === null && !state.zoomTransition) {
-      // Scale turn speed down proportionally when zoomed in narrow so panning never feels dizzying!
       const fovSpeedScale = (state.fov / 75) * (state.comfortMode ? 0.82 : 1.0);
       let yawSpeed = 0;
       let pitchSpeed = 0;
@@ -1300,7 +1850,6 @@ function tick(nowMs) {
       if (state.keysHeld.has("w") || state.keysHeld.has("arrowup")) pitchSpeed += 88 * fovSpeedScale;
       if (state.keysHeld.has("s") || state.keysHeld.has("arrowdown")) pitchSpeed -= 88 * fovSpeedScale;
 
-      // Desktop mouse edge-pan ONLY when Comfort Mode is turned OFF (prevents uncommanded dizzying spin!)
       if (
         !state.comfortMode &&
         state.lastPointerType === "mouse" &&
@@ -1308,8 +1857,7 @@ function tick(nowMs) {
         !state.isPraying &&
         state.pointerOverCanvas &&
         yawSpeed === 0 &&
-        pitchSpeed === 0 &&
-        !isRulesModalOpen()
+        pitchSpeed === 0
       ) {
         if (state.mouseNormX < 0.14) yawSpeed = -((0.14 - state.mouseNormX) / 0.14) * 105 * fovSpeedScale;
         else if (state.mouseNormX > 0.86) yawSpeed = ((state.mouseNormX - 0.86) / 0.14) * 105 * fovSpeedScale;
@@ -1344,9 +1892,9 @@ function tick(nowMs) {
     }
   }
 
-  const readingRulesCalmly = isRulesModalOpen() && !state.crisis;
+  const pausedCalmly = isAnyOverlayPauseOpen() && !state.crisis;
 
-  if (state.phase === "playing" && !readingRulesCalmly) {
+  if (state.phase === "playing" && !pausedCalmly) {
     state.elapsedSec += dt;
     const mode = MODES[state.modeKey];
 
@@ -1373,7 +1921,7 @@ function tick(nowMs) {
       state.nextSpawnTimer -= dt;
       if (state.nextSpawnTimer <= 0) {
         spawnAnomaly(false);
-        state.nextSpawnTimer = mode.spawnMinSec + Math.random() * (mode.spawnMaxSec - mode.spawnMinSec);
+        state.nextSpawnTimer = mode.spawnMinSec + state.rng() * (mode.spawnMaxSec - mode.spawnMinSec);
       }
 
       let anyBoss = false;
@@ -1417,7 +1965,7 @@ function tick(nowMs) {
     );
   }
 
-  // Render active view: 360° Guard Booth (with Look-Up Pitch) vs Full-Screen CCTV Monitor
+  // Render active view: 360° Guard Booth vs Full-Screen CCTV Monitor
   const cam = CAMERA_BY_ID[state.currentCamId];
   const activeHere = state.activeByCam[state.currentCamId] || null;
   const anomHere = activeHere ? ANOMALY_BY_ID[activeHere.anomalyId] : null;
@@ -1455,6 +2003,10 @@ function tick(nowMs) {
       isBoss: Boolean(anomHere && anomHere.isBoss),
       bossRemaining: activeHere ? activeHere.bossRemaining : 0,
       irMode: state.irMode,
+      irOnly: Boolean(anomHere && anomHere.irOnly),
+      audioCue: anomHere && anomHere.audioCue ? anomHere.audioCue : null,
+      viewDurationSec: state.cameraViewSec,
+      residualFlash: state.residualFlash,
       staticBurst: state.staticBurst,
       rgbClearBurst: state.rgbClearBurst,
       spotHold: state.spotHold,
@@ -1472,9 +2024,9 @@ function tick(nowMs) {
   requestAnimationFrame(tick);
 }
 
-// Unified Canvas Pointer Handler:
-// - Booth Mode: 2-Axis swipe/drag (360° yaw + look-up ceiling pitch), tap Monitor/Wall Rules, hold Altar prayer
-// - Monitor Mode: Kritsana-style Spatial Point-and-Hold directly on anomaly spots!
+// ============================================================================
+// POINTER & KEYBOARD INPUTS
+// ============================================================================
 canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
 canvas.addEventListener("pointerenter", (ev) => {
   state.lastPointerType = ev.pointerType || "mouse";
@@ -1527,7 +2079,6 @@ canvas.addEventListener("pointermove", (ev) => {
       state.dragMoved = true;
       state.targetYaw = null;
       state.targetPitch = null;
-      // Scale drag sensitivity proportionally to FOV so zoomed-in view pans calmly without dizziness
       const fovDragScale = (state.fov / 75) * (state.comfortMode ? 0.86 : 1.0);
       const panSpanX = (ev.pointerType === "touch" ? 155 : 130) * fovDragScale;
       const panSpanY = (ev.pointerType === "touch" ? 76 : 64) * fovDragScale;
@@ -1557,7 +2108,7 @@ canvas.addEventListener("pointerdown", (ev) => {
       return;
     }
   }
-  if (state.phase !== "playing" || state.zoomTransition) return;
+  if (state.phase !== "playing" || state.zoomTransition || isAnyOverlayPauseOpen()) return;
   audio.unlock();
 
   const rect = canvas.getBoundingClientRect();
@@ -1570,7 +2121,6 @@ canvas.addEventListener("pointerdown", (ev) => {
     // Ignore synthetic pointers
   }
 
-  // MONITOR MODE: Start Spatial Point-and-Hold Ring!
   if (state.viewMode === "monitor") {
     if (state.crisis || state.referenceHeld) return;
     state.spotHold = {
@@ -1584,7 +2134,6 @@ canvas.addEventListener("pointerdown", (ev) => {
     return;
   }
 
-  // BOOTH MODE: 2-Axis Pan or Altar Prayer Hold
   state.isDragging = true;
   state.dragPointerId = ev.pointerId;
   state.dragMoved = false;
@@ -1663,7 +2212,7 @@ function releasePrayButtons() {
 touchActionBtn.addEventListener("pointerup", releasePrayButtons);
 touchActionBtn.addEventListener("pointercancel", releasePrayButtons);
 
-// Bottom Bar Sacred Chant Button: auto-turns to 180° AND channels prayer while held
+// Bottom Bar Sacred Chant Button
 const btnChant = el("btn-chant");
 btnChant.addEventListener("contextmenu", (ev) => ev.preventDefault());
 btnChant.addEventListener("pointerdown", (ev) => {
@@ -1714,7 +2263,21 @@ el("btn-fov-narrow").addEventListener("click", () => setBoothFov(state.targetFov
 el("btn-fov-wide").addEventListener("click", () => setBoothFov(state.targetFov + 6, false));
 el("btn-fov-reset").addEventListener("click", () => setBoothFov(FOV_DEFAULT, false));
 el("fov-slider").addEventListener("input", (ev) => setBoothFov(Number(ev.target.value), true));
+el("settings-fov-slider").addEventListener("input", (ev) => setBoothFov(Number(ev.target.value), true));
 el("btn-comfort").addEventListener("click", toggleComfortMode);
+el("btn-settings-comfort").addEventListener("click", toggleComfortMode);
+
+// 4-Channel Audio Volume Sliders
+["master", "bgm", "sfx", "radio"].forEach((ch) => {
+  const slider = el(`vol-${ch}`);
+  slider.addEventListener("input", () => {
+    audio.unlock();
+    const pct = Number(slider.value);
+    el(`val-vol-${ch}`).textContent = `${pct}%`;
+    audio.setChannelVolume(ch, pct / 100);
+  });
+});
+
 document.querySelectorAll(".compass-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     const y = Number(btn.dataset.yaw || "0");
@@ -1722,12 +2285,35 @@ document.querySelectorAll(".compass-btn").forEach((btn) => {
     turnToView(y, p);
   });
 });
+
 el("btn-ir").addEventListener("click", toggleIR);
 el("btn-rules").addEventListener("click", toggleRulesModal);
 el("btn-close-rules").addEventListener("click", closeRulesModal);
 el("overlay-rules").addEventListener("click", (ev) => {
   if (ev.target === el("overlay-rules")) closeRulesModal();
 });
+
+// Compendium & Settings Modals
+el("btn-open-compendium").addEventListener("click", openCompendiumModal);
+el("btn-compendium-hud").addEventListener("click", toggleCompendiumModal);
+el("btn-end-compendium").addEventListener("click", openCompendiumModal);
+el("btn-close-compendium").addEventListener("click", closeCompendiumModal);
+el("overlay-compendium").addEventListener("click", (ev) => {
+  if (ev.target === el("overlay-compendium")) closeCompendiumModal();
+});
+
+el("btn-open-settings").addEventListener("click", openSettingsModal);
+el("btn-settings-hud").addEventListener("click", toggleSettingsModal);
+el("btn-close-settings").addEventListener("click", closeSettingsModal);
+el("btn-close-settings-top").addEventListener("click", closeSettingsModal);
+el("overlay-settings").addEventListener("click", (ev) => {
+  if (ev.target === el("overlay-settings")) closeSettingsModal();
+});
+el("btn-settings-music").addEventListener("click", () => {
+  closeSettingsModal();
+  openMusicModal();
+});
+
 el("btn-fullscreen").addEventListener("click", toggleFullscreen);
 document.addEventListener("fullscreenchange", syncFullscreenButton);
 document.addEventListener("webkitfullscreenchange", syncFullscreenButton);
@@ -1738,10 +2324,16 @@ el("btn-close-music").addEventListener("click", closeMusicModal);
 el("btn-mute").addEventListener("click", toggleMute);
 el("btn-lang").addEventListener("click", toggleLanguage);
 el("btn-lang-modal").addEventListener("click", toggleLanguage);
-el("btn-start-quick").addEventListener("click", () => startShift("quick"));
-el("btn-start-std").addEventListener("click", () => startShift("standard"));
-el("btn-replay-quick").addEventListener("click", () => startShift("quick"));
-el("btn-replay-std").addEventListener("click", () => startShift("standard"));
+
+// Start & Replay Shift Buttons (including Maniac Mode & Cold-Open Handover Intro)
+el("btn-start-quick").addEventListener("click", () => prepareShiftIntro("quick"));
+el("btn-start-std").addEventListener("click", () => prepareShiftIntro("standard"));
+el("btn-start-maniac").addEventListener("click", () => prepareShiftIntro("maniac"));
+el("btn-begin-shift").addEventListener("click", beginActiveShiftFromIntro);
+
+el("btn-replay-quick").addEventListener("click", () => prepareShiftIntro("quick"));
+el("btn-replay-std").addEventListener("click", () => prepareShiftIntro("standard"));
+el("btn-replay-maniac").addEventListener("click", () => prepareShiftIntro("maniac"));
 
 // Live Google Flow Music file pickers
 ["title", "ambient", "boss"].forEach((slot) => {
@@ -1766,11 +2358,46 @@ el("btn-replay-std").addEventListener("click", () => startShift("standard"));
 });
 
 window.addEventListener("keydown", (ev) => {
+  if (document.activeElement === el("input-shift-seed")) return;
+
   const key = ev.key.toLowerCase();
   state.keysHeld.add(key);
 
+  if (state.phase === "intro" && (ev.code === "Space" || ev.code === "Enter" || key === "escape")) {
+    ev.preventDefault();
+    beginActiveShiftFromIntro();
+    return;
+  }
+
+  if (key === "escape") {
+    if (isCompendiumModalOpen()) {
+      closeCompendiumModal();
+      return;
+    }
+    if (isSettingsModalOpen()) {
+      closeSettingsModal();
+      return;
+    }
+    if (isRulesModalOpen()) {
+      closeRulesModal();
+      return;
+    }
+    if (!el("overlay-music").classList.contains("hidden")) {
+      closeMusicModal();
+      return;
+    }
+  }
+
   if (key === "m") {
     toggleMute();
+    return;
+  }
+  if (key === "o") {
+    toggleSettingsModal();
+    return;
+  }
+  if (key === "c") {
+    toggleCompendiumModal();
     return;
   }
   if (key === "g") {
@@ -1782,17 +2409,12 @@ window.addEventListener("keydown", (ev) => {
     else closeMusicModal();
     return;
   }
-  if (key === "escape" && isRulesModalOpen()) {
-    closeRulesModal();
-    return;
-  }
-  if (state.phase !== "playing") return;
+  if (state.phase !== "playing" || isAnyOverlayPauseOpen()) return;
 
   if (key === "escape") {
     exitMonitor();
     return;
   }
-  // In Monitor mode: A/D or ArrowLeft/ArrowRight switches cameras (just like Kritsana!), S backs out
   if (state.viewMode === "monitor") {
     if (!ev.repeat && (key === "a" || key === "arrowleft")) {
       cycleCamera(-1);
@@ -1822,7 +2444,7 @@ window.addEventListener("keydown", (ev) => {
     return;
   }
 
-  // Booth Mode shortcuts (including [ / ] / - / + FOV zoom & 0 reset)
+  // Booth Mode shortcuts
   if (key === "[" || key === "-") {
     setBoothFov(state.targetFov - 6, false);
     return;
@@ -1864,12 +2486,13 @@ window.addEventListener("blur", () => {
 });
 
 applyLanguage();
+syncAudioSlidersUI();
 if (audio.probeCustomTracks) {
   audio.probeCustomTracks().then(() => updateMusicStatusUI());
 }
 const _unlockTitleMusic = () => {
   audio.unlock();
-  if (state.phase === "title" && el("overlay-music").classList.contains("hidden")) {
+  if ((state.phase === "title" || state.phase === "intro") && el("overlay-music").classList.contains("hidden")) {
     audio.setMusicState("title");
   }
   window.removeEventListener("pointerdown", _unlockTitleMusic);
@@ -1878,7 +2501,9 @@ const _unlockTitleMusic = () => {
 window.addEventListener("pointerdown", _unlockTitleMusic, { once: true });
 window.addEventListener("keydown", _unlockTitleMusic, { once: true });
 
-// URL preview helpers for deterministic visual QA
+// ============================================================================
+// URL PREVIEW HELPERS FOR DETERMINISTIC VISUAL QA
+// ============================================================================
 const params = new URLSearchParams(window.location.search);
 const preview = params.get("preview");
 if (preview === "booth") {
@@ -1919,6 +2544,7 @@ if (preview === "booth") {
   state.phase = "playing";
   state.viewMode = "monitor";
   state.currentCamId = preview;
+  state.cameraViewSec = 3.2;
   state.elapsedSec = 70;
   state.irMode = params.get("ir") === "1";
   el("overlay-title").classList.add("hidden");
@@ -1959,6 +2585,35 @@ if (preview === "booth") {
   syncHUD();
 }
 
+if (params.get("intro") === "1") {
+  prepareShiftIntro("quick");
+}
+if (params.get("settings") === "1") {
+  openSettingsModal();
+}
+if (params.get("compendium") === "1") {
+  if (params.get("unlock_demo") === "1") {
+    state.compendiumDemoPreview = true;
+    state.compendiumSelectedId = params.get("sel") || "c3_ir_altar_whisper";
+    syncCompendiumCountsUI();
+  }
+  setTimeout(() => openCompendiumModal(), 350);
+}
+if (params.get("victory_twist") === "1") {
+  el("overlay-title").classList.add("hidden");
+  state.modeKey = "maniac";
+  state.resolvedCount = 11;
+  state.totalMistakes = 0;
+  state.chantsUsed = 1;
+  state.newlyUnlockedThisShift = 4;
+  state.history = [
+    { anomalyId: "c1_ir_corridor_weeping", camId: "cam01", status: "cleared", timeLabel: "01:14" },
+    { anomalyId: "c4_mirror_student", camId: "cam04", status: "cleared", timeLabel: "02:48" },
+    { anomalyId: "c3_ir_altar_whisper", camId: "cam03", status: "cleared", timeLabel: "03:32" },
+    { anomalyId: "c5_nangram_boss", camId: "cam05", status: "cleared", timeLabel: "05:19" },
+  ];
+  _showEndModal(true, "victory", null);
+}
 if (params.get("music") === "1") openMusicModal();
 
 if (params.get("jumpscare") === "1") {

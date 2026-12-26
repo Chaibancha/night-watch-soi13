@@ -23,7 +23,8 @@ class TestNightWatchPrototype(unittest.TestCase):
         self.assertEqual(payload["status"], "healthy")
         self.assertEqual(payload["port"], 8091)
         self.assertEqual(payload["cameras"], 6)
-        self.assertEqual(payload["anomalies"], 24)
+        self.assertEqual(payload["anomalies"], 27)
+        self.assertIn("maniac_shift", payload["modes"])
 
         proc = subprocess.run(
             [sys.executable, str(PROJECT_ROOT / "server.py"), "--write-health-only"],
@@ -49,19 +50,27 @@ class TestNightWatchPrototype(unittest.TestCase):
         self.assertEqual(len(cat_ids), 5)
 
         anom_ids = re.findall(r'id:\s*"(c[1-6]_[a-z0-9_]+)"', catalog_text)
-        self.assertEqual(len(anom_ids), 24)
-        self.assertEqual(len(set(anom_ids)), 24)
+        self.assertEqual(len(anom_ids), 27)
+        self.assertEqual(len(set(anom_ids)), 27)
 
         boss_count = len(re.findall(r"isBoss:\s*true", catalog_text))
         self.assertEqual(boss_count, 3)
 
+        ir_only_count = len(re.findall(r"irOnly:\s*true", catalog_text))
+        self.assertEqual(ir_only_count, 3, "Expected 3 dedicated IR-Only spectral anomalies in v1.0")
+
+        lore_th = re.findall(r'loreTh:\s*"', catalog_text)
+        lore_en = re.findall(r'loreEn:\s*"', catalog_text)
+        self.assertEqual(len(lore_th), 27, "Every anomaly must include Thai compendium lore")
+        self.assertEqual(len(lore_en), 27, "Every anomaly must include English compendium lore")
+
         genders = re.findall(r'killerGender:\s*"(female|male)"', catalog_text)
-        self.assertEqual(len(genders), 24, "Every anomaly must specify killerGender")
+        self.assertEqual(len(genders), 27, "Every anomaly must specify killerGender")
         self.assertIn("female", genders)
         self.assertIn("male", genders)
 
         hitzones = re.findall(r"hitZones:\s*\[", catalog_text)
-        self.assertEqual(len(hitzones), 24, "Every anomaly must define spatial hitZones for v0.7 point-and-hold")
+        self.assertEqual(len(hitzones), 27, "Every anomaly must define spatial hitZones")
 
         missing = [aid for aid in anom_ids if f'"{aid}"' not in renderer_text]
         self.assertEqual(missing, [], f"Anomalies missing from renderer.js: {missing}")
@@ -126,7 +135,7 @@ class TestNightWatchPrototype(unittest.TestCase):
 
         zip_path = build_itch_zip.build_zip()
         self.assertTrue(zip_path.exists())
-        self.assertEqual(zip_path.name, "night_watch_soi13_itch_v0.8.zip")
+        self.assertEqual(zip_path.name, "night_watch_soi13_itch_v1.0.zip")
         tracks = json.loads((audio_dir / "tracks.json").read_text(encoding="utf-8"))
         self.assertEqual(tracks["bgm"]["title"], "assets/audio/bgm_title.mp3")
         self.assertEqual(tracks["bgm"]["ambient"], "assets/audio/bgm_ambient_thai.mp3")
@@ -181,7 +190,20 @@ class TestNightWatchPrototype(unittest.TestCase):
             self.assertGreater(p.stat().st_size, 500)
 
         index_html = (PROJECT_ROOT / "static" / "index.html").read_text(encoding="utf-8")
-        for needle in ("touch-action-btn", "overlay-rules", "door-toast", "user-scalable=no", "booth-fov-bar", "fov-slider"):
+        for needle in (
+            "touch-action-btn",
+            "overlay-rules",
+            "overlay-intro",
+            "overlay-compendium",
+            "overlay-settings",
+            "end-twist-box",
+            "btn-start-maniac",
+            "input-shift-seed",
+            "door-toast",
+            "user-scalable=no",
+            "booth-fov-bar",
+            "fov-slider",
+        ):
             self.assertIn(needle, index_html, f"Missing hook {needle} in index.html")
 
 

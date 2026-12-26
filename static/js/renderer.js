@@ -107,6 +107,10 @@ export class CCTVRenderer {
       isBoss,
       bossRemaining,
       irMode,
+      irOnly = false,
+      audioCue = null,
+      viewDurationSec = 0,
+      residualFlash = null,
       staticBurst,
       rgbClearBurst = 0,
       spotHold = null,
@@ -164,6 +168,13 @@ export class CCTVRenderer {
         default:
           this._drawCam01Corridor(sctx, referenceView ? null : anomalyId, t, irMode);
       }
+    }
+
+    if (!referenceView && anomalyId) {
+      if (irOnly) {
+        this._drawIRSpectralEntity(sctx, anomalyId, irMode, t);
+      }
+      this._drawLiveAnomalyMotion(sctx, anomalyId, viewDurationSec, irMode, t);
     }
     sctx.restore();
 
@@ -311,6 +322,11 @@ export class CCTVRenderer {
       ctx.restore();
     }
 
+    // Once-per-shift Residual Mimic Echo Flash right after banishing an anomaly!
+    if (!referenceView && residualFlash && residualFlash.timer > 0) {
+      this._drawResidualMimicFlash(ctx, residualFlash.anomalyId, residualFlash.timer, t);
+    }
+
     // Authentic DVR On-Screen Display (hidden inside clean reference frame top corner)
     this._drawOSD(
       ctx,
@@ -321,7 +337,8 @@ export class CCTVRenderer {
       referenceView ? "00:00:00" : clockText,
       referenceView ? false : irMode,
       lang,
-      t
+      t,
+      referenceView ? null : audioCue
     );
 
     // Spatial Click/Touch-and-Hold Progress Ring & Result Reticle (v0.7)
@@ -1369,7 +1386,7 @@ export class CCTVRenderer {
     ctx.restore();
   }
 
-  _drawOSD(ctx, camera, anomalyId, isBoss, bossRemaining, clockText, irMode, lang, t) {
+  _drawOSD(ctx, camera, anomalyId, isBoss, bossRemaining, clockText, irMode, lang, t, audioCue = null) {
     ctx.save();
     // Subtle corner brackets
     ctx.strokeStyle = "rgba(199, 209, 195, 0.45)";
@@ -1398,6 +1415,36 @@ export class CCTVRenderer {
     ctx.shadowColor = "rgba(0,0,0,0.85)";
     ctx.shadowBlur = 4;
     ctx.fillText(irMode ? "REC  •  IR NIGHT" : "REC", 74, 52);
+
+    // Camera Microphone Anomaly Signal Indicator (prompts player to listen & toggle IR [N]!)
+    if (audioCue) {
+      const pulse = 0.65 + 0.35 * Math.sin(t * 8.5);
+      const boxX = W / 2 - 196;
+      const boxY = 30;
+      ctx.save();
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = irMode ? "rgba(18, 36, 24, 0.88)" : "rgba(38, 24, 10, 0.90)";
+      ctx.fillRect(boxX, boxY, 392, 42);
+      ctx.strokeStyle = irMode ? `rgba(148, 238, 168, ${pulse})` : `rgba(228, 164, 62, ${pulse})`;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(boxX, boxY, 392, 42);
+
+      // Animated 5-bar condenser mic waveform
+      for (let b = 0; b < 5; b += 1) {
+        const amp = 6 + Math.abs(Math.sin(t * (9 + b * 2.3) + b * 1.1)) * 18;
+        ctx.fillStyle = irMode ? "#a8f5b8" : "#f4bd5a";
+        ctx.fillRect(boxX + 16 + b * 7, boxY + 21 - amp * 0.5, 4.5, amp);
+      }
+      ctx.font = 'bold 17px "Leelawadee UI", "Consolas", sans-serif';
+      ctx.fillStyle = irMode ? "#d8ffe0" : "#ffe8b8";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      const micTxt = irMode
+        ? (lang === "en" ? "IR THERMAL LOCKED — HOLD ON ENTITY" : "ตรวจพบร่างในโหมด IR — กดค้างที่เงาผี!")
+        : (lang === "en" ? "MIC ANOMALY — PRESS IR [N] TO SCAN" : "ไมค์จับเสียงลี้ลับ — กดเปิด IR [N] ส่องดู!");
+      ctx.fillText(micTxt, boxX + 60, boxY + 21);
+      ctx.restore();
+    }
 
     // Top-right timestamp (corrupted on c6_glitch_666)
     ctx.textAlign = "right";
@@ -1445,6 +1492,426 @@ export class CCTVRenderer {
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  /**
+   * IR-Only Spectral Entities (v1.0):
+   * Nearly invisible cold mist in normal color mode; terrifying retroreflective night-vision ghosts under IR [N]!
+   */
+  _drawIRSpectralEntity(ctx, anomalyId, irMode, t) {
+    const sway = Math.sin(t * 2.1) * 4.5;
+    const flicker = Math.sin(t * 19) > 0.93 ? 0.38 : 0.92;
+
+    if (anomalyId === "c1_ir_corridor_weeping") {
+      const cx = W * 0.50 + sway * 0.6;
+      const cy = H * 0.56;
+      if (!irMode) {
+        // Normal color mode: only subtle cold breath mist & faint damp floor shadow
+        this._drawGlow(ctx, cx, cy - 45, 95, "rgba(210, 228, 224, 0.075)");
+        ctx.fillStyle = "rgba(5, 8, 7, 0.16)";
+        ctx.beginPath();
+        ctx.ellipse(cx, cy + 175, 46, 13, 0, 0, Math.PI * 2);
+        ctx.fill();
+        return;
+      }
+      ctx.save();
+      ctx.globalAlpha = flicker;
+      // Dark occluded void halo behind figure so pale IR silhouette pops starkly against hallway
+      this._drawGlow(ctx, cx, cy - 10, 195, "rgba(4, 7, 5, 0.82)");
+      this._drawGlow(ctx, cx, cy - 60, 125, "rgba(195, 245, 204, 0.28)");
+
+      // Overexposed IR-reflective soaked white student blouse & dark pleated skirt
+      const blouseGrad = ctx.createLinearGradient(cx, cy - 82, cx, cy + 36);
+      blouseGrad.addColorStop(0, "rgba(232, 248, 235, 0.94)");
+      blouseGrad.addColorStop(1, "rgba(176, 202, 182, 0.88)");
+      ctx.fillStyle = blouseGrad;
+      ctx.beginPath();
+      ctx.moveTo(cx - 34, cy - 72);
+      ctx.lineTo(cx + 34, cy - 72);
+      ctx.lineTo(cx + 42, cy + 22);
+      ctx.lineTo(cx - 42, cy + 22);
+      ctx.closePath();
+      ctx.fill();
+
+      const skirtGrad = ctx.createLinearGradient(cx, cy + 20, cx, cy + 175);
+      skirtGrad.addColorStop(0, "rgba(42, 54, 46, 0.94)");
+      skirtGrad.addColorStop(0.75, "rgba(24, 32, 27, 0.82)");
+      skirtGrad.addColorStop(1, "rgba(10, 14, 12, 0.08)");
+      ctx.fillStyle = skirtGrad;
+      ctx.beginPath();
+      ctx.moveTo(cx - 38, cy + 20);
+      ctx.lineTo(cx + 38, cy + 20);
+      ctx.lineTo(cx + 56, cy + 172);
+      ctx.lineTo(cx - 56, cy + 172);
+      ctx.closePath();
+      ctx.fill();
+
+      // Pale hanging arms
+      ctx.strokeStyle = "rgba(214, 234, 218, 0.86)";
+      ctx.lineWidth = 11;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cx - 34, cy - 64);
+      ctx.lineTo(cx - 46, cy + 38);
+      ctx.moveTo(cx + 34, cy - 64);
+      ctx.lineTo(cx + 46, cy + 38);
+      ctx.stroke();
+
+      // Long wet black hair cascading over bowed pale face
+      ctx.fillStyle = "#070a08";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 108, 31, 40, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(cx - 30, cy - 108, 17, 102);
+      ctx.fillRect(cx + 13, cy - 108, 17, 106);
+
+      ctx.fillStyle = "rgba(236, 250, 238, 0.94)";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 104, 17, 23, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hollow dark sockets + intense retroreflective IR eyes
+      ctx.fillStyle = "#0b100d";
+      ctx.beginPath();
+      ctx.ellipse(cx - 7, cy - 105, 5, 4, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 7, cy - 105, 5, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      this._drawGlow(ctx, cx - 7, cy - 105, 22, "rgba(242, 255, 244, 0.95)");
+      this._drawGlow(ctx, cx + 7, cy - 105, 22, "rgba(242, 255, 244, 0.95)");
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(cx - 7, cy - 105, 3.3, 0, Math.PI * 2);
+      ctx.arc(cx + 7, cy - 105, 3.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (anomalyId === "c3_ir_altar_whisper") {
+      const cx = W * 0.35 + sway * 0.4;
+      const cy = H * 0.55;
+      if (!irMode) {
+        this._drawGlow(ctx, cx, cy - 45, 90, "rgba(205, 225, 215, 0.07)");
+        return;
+      }
+      ctx.save();
+      ctx.globalAlpha = flicker;
+      // Dark void contrast halo + IR bloom so the spectral guard pops clearly beside the dark desk
+      this._drawGlow(ctx, cx, cy - 18, 210, "rgba(3, 6, 4, 0.85)");
+      this._drawGlow(ctx, cx, cy - 55, 145, "rgba(190, 242, 200, 0.28)");
+
+      // IR-brightened Thai security uniform shirt (light khaki/grey under infrared LEDs!)
+      const uniGrad = ctx.createLinearGradient(cx, cy - 66, cx, cy + 165);
+      uniGrad.addColorStop(0, "rgba(204, 226, 208, 0.92)");
+      uniGrad.addColorStop(0.55, "rgba(136, 160, 142, 0.84)");
+      uniGrad.addColorStop(1, "rgba(16, 22, 18, 0.08)");
+      ctx.fillStyle = uniGrad;
+      ctx.beginPath();
+      ctx.moveTo(cx - 56, cy - 54);
+      ctx.lineTo(cx + 56, cy - 54);
+      ctx.lineTo(cx + 66, cy + 162);
+      ctx.lineTo(cx - 66, cy + 162);
+      ctx.closePath();
+      ctx.fill();
+
+      // Dark security shoulder epaulets, pocket flaps & black name tag
+      ctx.fillStyle = "#111714";
+      ctx.fillRect(cx - 54, cy - 56, 26, 9);
+      ctx.fillRect(cx + 28, cy - 56, 26, 9);
+      ctx.fillRect(cx - 38, cy - 14, 24, 8);
+      ctx.fillRect(cx + 14, cy - 18, 26, 10);
+
+      // Gaunt pale face & dark security cap with silver badge glint
+      ctx.fillStyle = "rgba(224, 242, 226, 0.94)";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 98, 26, 33, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#0c110e";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy - 120, 33, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(cx - 28, cy - 138, 56, 20);
+      ctx.fillStyle = "#e8f8ec";
+      ctx.beginPath();
+      ctx.arc(cx, cy - 128, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Dead battery-less walkie-talkie held near chest
+      ctx.fillStyle = "#0b0f0d";
+      ctx.fillRect(cx + 18, cy - 28, 24, 50);
+      ctx.fillRect(cx + 36, cy - 56, 3.5, 28);
+
+      // Hollow sockets + piercing retroreflective IR eyes staring up into CAM 03
+      ctx.fillStyle = "#090d0b";
+      ctx.beginPath();
+      ctx.ellipse(cx - 10, cy - 98, 6, 4.8, 0, 0, Math.PI * 2);
+      ctx.ellipse(cx + 10, cy - 98, 6, 4.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      this._drawGlow(ctx, cx - 10, cy - 98, 24, "rgba(244, 255, 246, 0.95)");
+      this._drawGlow(ctx, cx + 10, cy - 98, 24, "rgba(244, 255, 246, 0.95)");
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(cx - 10, cy - 98, 3.8, 0, Math.PI * 2);
+      ctx.arc(cx + 10, cy - 98, 3.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    } else if (anomalyId === "c6_ir_stair_kuman") {
+      const cx = W * 0.38 + sway * 0.5;
+      const cy = H * 0.63;
+      if (!irMode) {
+        this._drawGlow(ctx, cx, cy, 78, "rgba(210, 226, 218, 0.07)");
+        return;
+      }
+      ctx.save();
+      ctx.globalAlpha = flicker;
+      this._drawGlow(ctx, cx, cy + 6, 165, "rgba(3, 6, 4, 0.82)");
+      this._drawGlow(ctx, cx, cy - 10, 125, "rgba(195, 245, 205, 0.28)");
+      // Crouching child spirit with traditional Thai Chuk topknot on concrete steps
+      ctx.fillStyle = "rgba(216, 236, 220, 0.92)";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 26, 36, 42, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Dark traditional Chong Kraben lower wrap
+      ctx.fillStyle = "rgba(24, 32, 27, 0.92)";
+      ctx.beginPath();
+      ctx.ellipse(cx, cy + 48, 38, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Knees drawn up
+      ctx.fillStyle = "rgba(208, 228, 212, 0.90)";
+      ctx.beginPath();
+      ctx.ellipse(cx - 25, cy + 36, 14, 34, -0.2, 0, Math.PI * 2);
+      ctx.ellipse(cx + 25, cy + 36, 14, 34, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      // Head + dark Chuk hair knot
+      ctx.fillStyle = "rgba(232, 248, 235, 0.95)";
+      ctx.beginPath();
+      ctx.arc(cx, cy - 26, 25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#090d0b";
+      ctx.beginPath();
+      ctx.arc(cx, cy - 54, 12, 0, Math.PI * 2);
+      ctx.fill();
+      // Dark eye sockets + glowing wide IR eyes & eerie smile
+      ctx.fillStyle = "#090d0b";
+      ctx.beginPath();
+      ctx.arc(cx - 8.5, cy - 27, 5.2, 0, Math.PI * 2);
+      ctx.arc(cx + 8.5, cy - 27, 5.2, 0, Math.PI * 2);
+      ctx.fill();
+      this._drawGlow(ctx, cx - 8.5, cy - 27, 22, "rgba(246, 255, 246, 0.95)");
+      this._drawGlow(ctx, cx + 8.5, cy - 27, 22, "rgba(246, 255, 246, 0.95)");
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(cx - 8.5, cy - 27, 3.6, 0, Math.PI * 2);
+      ctx.arc(cx + 8.5, cy - 27, 3.6, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(12, 16, 14, 0.9)";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(cx, cy - 17, 9, 0.15, Math.PI - 0.15);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  /**
+   * Subtle Live Micro-Animations on Surveillance Feeds (v1.0):
+   * Activates after staring at an active anomaly for > 1.25s so photos feel unsettlingly alive!
+   */
+  _drawLiveAnomalyMotion(ctx, anomalyId, viewDurationSec, irMode, t) {
+    if (viewDurationSec < 1.25) return;
+    const awake = Math.min(1, (viewDurationSec - 1.25) / 1.2);
+
+    // 1. Sudden eerie eye-glint & blink cycle on staring entities
+    const eyeSpots = {
+      c1_door303_intruder: [[0.335, 0.475], [0.346, 0.475]],
+      c2_zebra_stare: [[0.768, 0.465], [0.786, 0.465]],
+      c4_mirror_student: [[0.166, 0.305], [0.176, 0.305]],
+      c5_box_croucher: [[0.244, 0.425], [0.256, 0.425]],
+      c6_sabai_stairs: [[0.365, 0.505], [0.376, 0.505]],
+    };
+    if (eyeSpots[anomalyId]) {
+      const blinkOpen = Math.sin(t * 2.7) > -0.78;
+      if (blinkOpen) {
+        const glint = (0.45 + 0.55 * Math.max(0, Math.sin(t * 5.2))) * awake;
+        eyeSpots[anomalyId].forEach(([nx, ny]) => {
+          const ex = nx * W;
+          const ey = ny * H;
+          this._drawGlow(ctx, ex, ey, 16, irMode ? `rgba(235,255,238,${0.55 * glint})` : `rgba(255,220,185,${0.42 * glint})`);
+          ctx.fillStyle = irMode ? `rgba(250,255,250,${0.9 * glint})` : `rgba(255,245,230,${0.78 * glint})`;
+          ctx.beginPath();
+          ctx.arc(ex, ey, 2.2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+      return;
+    }
+
+    // 2. Periodic sudden 2-frame puppet/clock micro-twitch slice
+    const twitchZones = {
+      c5_nangram_neck: { y: 0.30, h: 0.30 },
+      c3_kumarn_desk: { y: 0.40, h: 0.28 },
+      c3_clock_reverse: { y: 0.26, h: 0.30 },
+    };
+    if (twitchZones[anomalyId]) {
+      if (Math.sin(t * 11.5) > 0.86) {
+        const z = twitchZones[anomalyId];
+        const sy = Math.floor(z.y * H);
+        const sh = Math.floor(z.h * H);
+        const shift = (Math.random() > 0.5 ? 1 : -1) * (5 + Math.random() * 7) * awake;
+        ctx.drawImage(this.sceneCanvas, 0, sy, W, sh, shift, sy, W, sh);
+      }
+      return;
+    }
+
+    // 3. Krasue floating viscera bioluminescence pulse
+    if (anomalyId === "c1_kasue_window") {
+      const pulse = (0.5 + 0.5 * Math.sin(t * 4.2)) * awake;
+      this._drawGlow(ctx, W * 0.50, H * 0.48, 130, `rgba(235, 48, 62, ${0.26 * pulse})`);
+      this._drawGlow(ctx, W * 0.50, H * 0.55, 95, `rgba(110, 240, 145, ${0.20 * pulse})`);
+      return;
+    }
+
+    // 4. Blazing crimson incense smoke wisps rising on c2_black_garland
+    if (anomalyId === "c2_black_garland") {
+      ctx.save();
+      for (let s = 0; s < 3; s += 1) {
+        ctx.strokeStyle = `rgba(220, 42, 42, ${(0.28 - s * 0.06) * awake})`;
+        ctx.lineWidth = 3 + s * 1.5;
+        ctx.beginPath();
+        const bx = W * 0.58 + (s - 1) * 12;
+        const by = H * 0.54;
+        for (let k = 0; k <= 8; k += 1) {
+          const f = k / 8;
+          const wx = bx + Math.sin(t * 3.1 + f * 5 + s) * (8 + f * 22);
+          const wy = by - f * 125;
+          if (k === 0) ctx.moveTo(wx, wy);
+          else ctx.lineTo(wx, wy);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+      return;
+    }
+
+    // 5. Pulsing dark crimson sheen on blood/water anomalies
+    const crimsonCenters = {
+      c2_shrine_inverted: [0.53, 0.56],
+      c4_washer_face: [0.62, 0.56],
+      c6_sign_open: [0.73, 0.63],
+    };
+    if (crimsonCenters[anomalyId]) {
+      const [nx, ny] = crimsonCenters[anomalyId];
+      const pulse = (0.4 + 0.6 * Math.abs(Math.sin(t * 3.3))) * awake;
+      this._drawGlow(ctx, nx * W, ny * H, 115, `rgba(175, 18, 22, ${0.24 * pulse})`);
+      return;
+    }
+
+    // 6. Breathing shadow distortion around towering/looming entities
+    const loomCenters = {
+      c2_pret_boss: [0.49, 0.42],
+      c3_raincoat_man: [0.49, 0.44],
+      c5_nangram_boss: [0.52, 0.50],
+    };
+    if (loomCenters[anomalyId]) {
+      const [nx, ny] = loomCenters[anomalyId];
+      const breath = (0.5 + 0.5 * Math.sin(t * 2.8)) * awake;
+      this._drawGlow(ctx, nx * W, ny * H, 220, `rgba(0, 0, 0, ${0.32 * breath})`);
+    }
+  }
+
+  _drawResidualMimicFlash(ctx, anomalyId, timer, t) {
+    const img =
+      this.anomalyImages[anomalyId] ||
+      this.anomalyImages.c5_nangram_boss ||
+      this.anomalyImages.c4_mirror_student;
+    if (!img || !img.complete || img.naturalWidth === 0) return;
+    const alpha = Math.min(0.88, (timer / 0.28) * 0.88);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.filter = "invert(1) contrast(1.75)";
+    const scale = 1.42;
+    const dw = W * scale;
+    const dh = H * scale;
+    const jx = (W - dw) / 2 + Math.sin(t * 90) * 18;
+    const jy = (H - dh) / 2 + Math.cos(t * 78) * 12;
+    ctx.drawImage(img, jx, jy, dw, dh);
+    ctx.filter = "none";
+    ctx.restore();
+  }
+
+  /**
+   * Renders an authentic CCTV evidence snapshot of any anomaly onto a Compendium thumbnail/preview canvas!
+   */
+  renderAnomalyEvidenceToCanvas(targetCanvas, anomaly, lang = "th") {
+    if (!targetCanvas || !anomaly) return;
+    const tw = targetCanvas.width;
+    const th = targetCanvas.height;
+    const tctx = targetCanvas.getContext("2d");
+    const cam = { id: anomaly.cameraId, code: anomaly.cameraId.toUpperCase().replace("CAM", "CAM "), th: "", en: "" };
+    const useIr = Boolean(anomaly.irOnly);
+
+    const off = document.createElement("canvas");
+    off.width = W;
+    off.height = H;
+    const octx = off.getContext("2d");
+
+    const liveSignalAnom =
+      anomaly.id === "c3_curse_osd" ||
+      anomaly.id === "c4_negative_split" ||
+      anomaly.id === "c6_glitch_666";
+    const srcImg = (!liveSignalAnom && this.anomalyImages[anomaly.id])
+      ? this.anomalyImages[anomaly.id]
+      : this.baseImages[anomaly.cameraId];
+
+    if (srcImg && srcImg.complete && srcImg.naturalWidth > 0) {
+      octx.drawImage(srcImg, 0, 0, W, H);
+    } else {
+      this._drawCam01Corridor(octx, anomaly.id, 2.4, useIr);
+    }
+    if (anomaly.irOnly) {
+      this._drawIRSpectralEntity(octx, anomaly.id, true, 2.4);
+    }
+
+    tctx.save();
+    tctx.clearRect(0, 0, tw, th);
+    if (anomaly.id === "c4_negative_split") {
+      tctx.filter = "invert(1) contrast(1.3)";
+      tctx.drawImage(off, 0, 0, tw, th);
+      tctx.filter = "none";
+    } else {
+      tctx.drawImage(off, 0, 0, tw, th);
+      if (anomaly.id === "c6_glitch_666") {
+        tctx.globalAlpha = 0.35;
+        tctx.fillStyle = "rgba(220, 38, 38, 0.4)";
+        tctx.fillRect(0, 0, tw, th);
+        tctx.globalAlpha = 1;
+      }
+    }
+
+    if (useIr) {
+      tctx.save();
+      tctx.globalCompositeOperation = "color";
+      tctx.fillStyle = "#9fb7a2";
+      tctx.fillRect(0, 0, tw, th);
+      tctx.restore();
+    }
+    if (anomaly.id === "c3_curse_osd") {
+      tctx.fillStyle = "rgba(120, 12, 12, 0.35)";
+      tctx.fillRect(0, 0, tw, th);
+      tctx.font = `bold ${Math.round(tw * 0.08)}px "Leelawadee UI", sans-serif`;
+      tctx.fillStyle = "#ff5a4a";
+      tctx.textAlign = "center";
+      tctx.textBaseline = "middle";
+      tctx.fillText(lang === "en" ? "DON'T TURN AROUND" : "อย่าหันหลัง", tw / 2, th / 2);
+    }
+
+    // Subtle scanlines + timestamp corner stamp
+    tctx.fillStyle = "rgba(0, 0, 0, 0.22)";
+    for (let y = 0; y < th; y += 4) {
+      tctx.fillRect(0, y, tw, 1.5);
+    }
+    tctx.font = `bold ${Math.max(10, Math.round(tw * 0.036))}px "Consolas", monospace`;
+    tctx.fillStyle = "#e6eee3";
+    tctx.textAlign = "left";
+    tctx.fillText(useIr ? `${cam.code} • IR` : cam.code, 10, 18);
+    tctx.restore();
   }
 
   // ---------------------------------------------------------------------------

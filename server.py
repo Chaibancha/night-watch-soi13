@@ -24,13 +24,13 @@ def build_health_payload(port: int = DEFAULT_PORT, status: str = "healthy") -> D
     return {
         "schema_version": "1.0",
         "project_id": "11_night_watch_soi13",
-        "name": "Night Watch: Soi 13 (Thai CCTV Horror Prototype)",
+        "name": "Night Watch: Soi 13 (Thai CCTV Horror Demo v1.0)",
         "status": status,
         "url": f"http://127.0.0.1:{port}",
         "port": port,
         "cameras": 6,
-        "anomalies": 24,
-        "modes": ["quick_shift", "standard_shift"],
+        "anomalies": 27,
+        "modes": ["quick_shift", "standard_shift", "maniac_shift"],
         "languages": ["th", "en"],
         "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
