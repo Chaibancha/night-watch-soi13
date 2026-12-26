@@ -1,7 +1,7 @@
-# คู่มือปล่อย Demo v0.7 ขึ้น itch.io & วัดตลาดจริงใน 7 วัน (เสี่ยง \$0)
+# คู่มือปล่อย Demo v0.8 ขึ้น itch.io & วัดตลาดจริงใน 7 วัน (เสี่ยง \$0)
 
 ไฟล์ ZIP พร้อมอัปโหลดอยู่ที่:
-- `D:\PSIC\projects\11_night_watch_soi13\dist\night_watch_soi13_itch_v0.7.zip`
+- `D:\PSIC\projects\11_night_watch_soi13\dist\night_watch_soi13_itch_v0.8.zip`
 
 ---
 
@@ -12,7 +12,7 @@
 - **Short description:** `Thai 360° guard booth & CCTV anomaly horror! Survive the night shift, read the wall rules, and pray at the Buddha altar (TH/EN, PC & Mobile).`
 - **Kind of project:** **`HTML`** *(สำคัญ! ต้องเลือก HTML เพื่อให้คนกดเล่นบนเว็บและมือถือได้เลย)*
 - **Pricing:** **`$0 or donate`** (ฟรี + เปิดรับโดเนทเพื่อวัดความอยากจ่ายจริง)
-- **Uploads:** อัปโหลด `night_watch_soi13_itch_v0.7.zip` แล้วติ๊ก **`This file will be played in the browser`**
+- **Uploads:** อัปโหลด `night_watch_soi13_itch_v0.8.zip` แล้วติ๊ก **`This file will be played in the browser`**
 - **Embed options:**
   - **Viewport dimensions:** **`1280` × `760`**
   - **Fullscreen button:** ✅ เปิด

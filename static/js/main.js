@@ -20,6 +20,32 @@ const PRAYER_CHANNEL_SEC = 3.2;
 const MONITOR_ZOOM_SEC = 0.27;
 const POSTER_YAW = 224;
 const DOOR_YAW = 278;
+const FOV_MIN = 50;
+const FOV_MAX = 105;
+const FOV_DEFAULT = 72;
+const STORAGE_FOV_KEY = "nw_soi13_booth_fov";
+const STORAGE_COMFORT_KEY = "nw_soi13_comfort";
+
+function loadSavedFov() {
+  try {
+    const raw = Number(localStorage.getItem(STORAGE_FOV_KEY));
+    if (Number.isFinite(raw) && raw >= FOV_MIN && raw <= FOV_MAX) return Math.round(raw);
+  } catch {
+    // Ignore storage block
+  }
+  return FOV_DEFAULT;
+}
+
+function loadSavedComfort() {
+  try {
+    const raw = localStorage.getItem(STORAGE_COMFORT_KEY);
+    if (raw === "0") return false;
+    if (raw === "1") return true;
+  } catch {
+    // Ignore storage block
+  }
+  return true;
+}
 
 const MODES = {
   quick: { durationSec: 180, safeWindowSec: 16, spawnMinSec: 11, spawnMaxSec: 16 },
@@ -29,7 +55,12 @@ const MODES = {
 const I18N = {
   th: {
     brandTitle: "กะดึก: กล้องผีซอย 13",
-    titleSub: "ป้อม รปภ. หอพักศรีสุข • Public Demo v0.7 • Full-Screen Point & Hold + 360° มุมเงย",
+    titleSub: "ป้อม รปภ. หอพักศรีสุข • Public Demo v0.8 • ซูมมุมกว้าง-แคบ + โหมดลดเวียนหัว",
+    fovTitle: "มุมกล้อง",
+    fovNarrow: "แคบ −",
+    fovWide: "+ กว้าง",
+    comfortOn: "ลดเวียนหัว ✓",
+    comfortOff: "ลดเวียนหัว",
     chantBtn: "สวดมนต์",
     candlesHud: (n) => `เทียน ${n}/2`,
     wrongHud: (n) => `พลาด ${n}/${MAX_MISTAKES}`,
@@ -107,7 +138,12 @@ const I18N = {
   },
   en: {
     brandTitle: "Night Watch: Soi 13",
-    titleSub: "Srisuk Dorm Booth • Public Demo v0.7 • Full-Screen Point & Hold + 360° Look-Up",
+    titleSub: "Srisuk Dorm Booth • Public Demo v0.8 • FOV Zoom & Anti-Motion-Sickness",
+    fovTitle: "FOV",
+    fovNarrow: "Zoom −",
+    fovWide: "+ Wide",
+    comfortOn: "Comfort ✓",
+    comfortOff: "Comfort",
     chantBtn: "Pray",
     candlesHud: (n) => `Candles ${n}/2`,
     wrongHud: (n) => `Wrong ${n}/${MAX_MISTAKES}`,
@@ -196,13 +232,19 @@ const state = {
   viewMode: "booth", // booth | monitor
   modeKey: "quick",
   yaw: 0, // 0..360°
-  pitch: 0, // -20° (down) .. +44° (look up at ceiling!)
+  pitch: 0, // -20° (down) .. +45° (look up at ceiling!)
+  fov: loadSavedFov(), // 50° narrow zoom .. 105° ultra-wide
+  targetFov: loadSavedFov(),
+  comfortMode: loadSavedComfort(),
   targetYaw: null,
   targetPitch: null,
   monitorZoom: 0,
   zoomTransition: null, // "entering" | "exiting" | null
 
   keysHeld: new Set(),
+  activeTouches: new Map(),
+  pinchStartDist: 0,
+  pinchStartFov: FOV_DEFAULT,
   mouseNormX: 0.5,
   mouseNormY: 0.5,
   lastPointerType: "mouse",
@@ -259,6 +301,49 @@ function normYaw(deg) {
 
 function clampPitch(deg) {
   return Math.max(-20, Math.min(45, deg));
+}
+
+function clampFov(deg) {
+  return Math.max(FOV_MIN, Math.min(FOV_MAX, deg));
+}
+
+function setBoothFov(nextFov, instant = false) {
+  const clamped = clampFov(nextFov);
+  state.targetFov = clamped;
+  if (instant || isReducedMotion() || state.comfortMode) {
+    // Smooth enough on slider drag; wheel steps still interpolate gently in tick()
+    if (instant) state.fov = clamped;
+  }
+  try {
+    localStorage.setItem(STORAGE_FOV_KEY, String(Math.round(clamped)));
+  } catch {
+    // Ignore storage block
+  }
+  syncFovUI();
+}
+
+function toggleComfortMode() {
+  state.comfortMode = !state.comfortMode;
+  try {
+    localStorage.setItem(STORAGE_COMFORT_KEY, state.comfortMode ? "1" : "0");
+  } catch {
+    // Ignore storage block
+  }
+  syncFovUI();
+}
+
+function syncFovUI() {
+  const dict = I18N[state.lang];
+  const rounded = Math.round(state.targetFov);
+  const slider = el("fov-slider");
+  if (slider && Number(slider.value) !== rounded) slider.value = String(rounded);
+  const valBtn = el("btn-fov-reset");
+  if (valBtn) valBtn.textContent = `${rounded}°`;
+  const comfortBtn = el("btn-comfort");
+  if (comfortBtn) {
+    comfortBtn.textContent = state.comfortMode ? dict.comfortOn : dict.comfortOff;
+    comfortBtn.classList.toggle("active", state.comfortMode);
+  }
 }
 
 function angleDiff(a, b) {
@@ -446,6 +531,9 @@ function applyLanguage() {
   const dict = I18N[state.lang];
   el("title-heading").textContent = dict.brandTitle;
   el("title-sub").textContent = dict.titleSub;
+  el("lbl-fov-title").textContent = dict.fovTitle;
+  el("btn-fov-narrow").textContent = dict.fovNarrow;
+  el("btn-fov-wide").textContent = dict.fovWide;
   el("lbl-chant-title").textContent = dict.chantBtn;
   el("btn-exit-monitor").textContent = dict.exitMonitor;
   el("monitor-hint").textContent = dict.monitorHint;
@@ -1055,8 +1143,10 @@ function syncHUD() {
   el("btn-ir").classList.toggle("hidden", !inMonitor);
   el("btn-exit-monitor").classList.toggle("hidden", !inMonitor || state.phase !== "playing");
   el("monitor-hint").classList.toggle("hidden", !inMonitor || state.phase !== "playing");
+  el("booth-fov-bar").classList.toggle("hidden", inMonitor);
   el("booth-compass").classList.toggle("hidden", inMonitor);
 
+  syncFovUI();
   syncCompassActive();
   updateTouchActionUI();
 
@@ -1169,40 +1259,50 @@ function tick(nowMs) {
     }
   }
 
-  // Smooth 2-Axis (360° Yaw + Vertical Look-Up Pitch) Booth Camera
+  // Smooth 2-Axis (360° Yaw + Vertical Look-Up Pitch + Smooth FOV Zoom) Booth Camera
+  if (Math.abs(state.targetFov - state.fov) > 0.05) {
+    state.fov += (state.targetFov - state.fov) * Math.min(1, dt * 14.0);
+  } else {
+    state.fov = state.targetFov;
+  }
+
   if (state.phase === "playing" && state.viewMode === "booth") {
     let viewChanged = false;
+    const rotLerp = state.comfortMode ? 7.5 : 9.0;
     if (state.targetYaw !== null) {
       const diff = angleDiff(state.targetYaw, state.yaw);
-      if (Math.abs(diff) < 1.1) {
+      if (Math.abs(diff) < 0.9) {
         state.yaw = state.targetYaw;
         state.targetYaw = null;
       } else {
-        state.yaw = normYaw(state.yaw + diff * Math.min(1, dt * 9.0));
+        state.yaw = normYaw(state.yaw + diff * Math.min(1, dt * rotLerp));
       }
       viewChanged = true;
     }
     if (state.targetPitch !== null) {
       const pDiff = state.targetPitch - state.pitch;
-      if (Math.abs(pDiff) < 0.8) {
+      if (Math.abs(pDiff) < 0.7) {
         state.pitch = state.targetPitch;
         state.targetPitch = null;
       } else {
-        state.pitch = clampPitch(state.pitch + pDiff * Math.min(1, dt * 9.0));
+        state.pitch = clampPitch(state.pitch + pDiff * Math.min(1, dt * rotLerp));
       }
       viewChanged = true;
     }
 
     if (state.targetYaw === null && state.targetPitch === null && !state.zoomTransition) {
+      // Scale turn speed down proportionally when zoomed in narrow so panning never feels dizzying!
+      const fovSpeedScale = (state.fov / 75) * (state.comfortMode ? 0.82 : 1.0);
       let yawSpeed = 0;
       let pitchSpeed = 0;
-      if (state.keysHeld.has("a") || state.keysHeld.has("arrowleft")) yawSpeed -= 148;
-      if (state.keysHeld.has("d") || state.keysHeld.has("arrowright")) yawSpeed += 148;
-      if (state.keysHeld.has("w") || state.keysHeld.has("arrowup")) pitchSpeed += 95;
-      if (state.keysHeld.has("s") || state.keysHeld.has("arrowdown")) pitchSpeed -= 95;
+      if (state.keysHeld.has("a") || state.keysHeld.has("arrowleft")) yawSpeed -= 136 * fovSpeedScale;
+      if (state.keysHeld.has("d") || state.keysHeld.has("arrowright")) yawSpeed += 136 * fovSpeedScale;
+      if (state.keysHeld.has("w") || state.keysHeld.has("arrowup")) pitchSpeed += 88 * fovSpeedScale;
+      if (state.keysHeld.has("s") || state.keysHeld.has("arrowdown")) pitchSpeed -= 88 * fovSpeedScale;
 
-      // Desktop mouse edge-pan (yaw & top-edge ceiling look-up!)
+      // Desktop mouse edge-pan ONLY when Comfort Mode is turned OFF (prevents uncommanded dizzying spin!)
       if (
+        !state.comfortMode &&
         state.lastPointerType === "mouse" &&
         !state.isDragging &&
         !state.isPraying &&
@@ -1211,10 +1311,10 @@ function tick(nowMs) {
         pitchSpeed === 0 &&
         !isRulesModalOpen()
       ) {
-        if (state.mouseNormX < 0.16) yawSpeed = -((0.16 - state.mouseNormX) / 0.16) * 128;
-        else if (state.mouseNormX > 0.84) yawSpeed = ((state.mouseNormX - 0.84) / 0.16) * 128;
-        if (state.mouseNormY < 0.15) pitchSpeed = ((0.15 - state.mouseNormY) / 0.15) * 78;
-        else if (state.mouseNormY > 0.85 && state.pitch > 0) pitchSpeed = -((state.mouseNormY - 0.85) / 0.15) * 78;
+        if (state.mouseNormX < 0.14) yawSpeed = -((0.14 - state.mouseNormX) / 0.14) * 105 * fovSpeedScale;
+        else if (state.mouseNormX > 0.86) yawSpeed = ((state.mouseNormX - 0.86) / 0.14) * 105 * fovSpeedScale;
+        if (state.mouseNormY < 0.14) pitchSpeed = ((0.14 - state.mouseNormY) / 0.14) * 65 * fovSpeedScale;
+        else if (state.mouseNormY > 0.86 && state.pitch > 0) pitchSpeed = -((state.mouseNormY - 0.86) / 0.14) * 65 * fovSpeedScale;
       }
       if (yawSpeed !== 0) {
         state.yaw = normYaw(state.yaw + yawSpeed * dt);
@@ -1327,6 +1427,8 @@ function tick(nowMs) {
     renderer.renderBooth({
       yaw: state.yaw,
       pitchDeg: state.pitch,
+      fovDeg: state.fov,
+      comfortMode: state.comfortMode,
       currentCamId: state.currentCamId,
       currentAnomalyId: activeHere ? activeHere.anomalyId : null,
       threatCount: activeCount,
@@ -1383,6 +1485,13 @@ canvas.addEventListener("pointerleave", (ev) => {
     state.pointerOverCanvas = false;
   }
 });
+canvas.addEventListener("wheel", (ev) => {
+  if (state.viewMode !== "booth") return;
+  ev.preventDefault();
+  const step = ev.deltaY > 0 ? 5 : -5;
+  setBoothFov(state.targetFov + step, false);
+}, { passive: false });
+
 canvas.addEventListener("pointermove", (ev) => {
   state.lastPointerType = ev.pointerType || state.lastPointerType;
   const rect = canvas.getBoundingClientRect();
@@ -1390,6 +1499,18 @@ canvas.addEventListener("pointermove", (ev) => {
   const normY = Math.max(0, Math.min(1, (ev.clientY - rect.top) / Math.max(1, rect.height)));
   state.mouseNormX = normX;
   state.mouseNormY = normY;
+
+  if (state.activeTouches.has(ev.pointerId)) {
+    state.activeTouches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (state.activeTouches.size >= 2 && state.viewMode === "booth") {
+      const pts = [...state.activeTouches.values()];
+      const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      if (state.pinchStartDist > 12 && dist > 12) {
+        setBoothFov(state.pinchStartFov * (state.pinchStartDist / dist), true);
+      }
+      return;
+    }
+  }
 
   if (state.spotHold && ev.pointerId === state.spotHold.pointerId) {
     state.spotHold.normX = normX;
@@ -1406,8 +1527,10 @@ canvas.addEventListener("pointermove", (ev) => {
       state.dragMoved = true;
       state.targetYaw = null;
       state.targetPitch = null;
-      const panSpanX = ev.pointerType === "touch" ? 175 : 145;
-      const panSpanY = ev.pointerType === "touch" ? 84 : 72;
+      // Scale drag sensitivity proportionally to FOV so zoomed-in view pans calmly without dizziness
+      const fovDragScale = (state.fov / 75) * (state.comfortMode ? 0.86 : 1.0);
+      const panSpanX = (ev.pointerType === "touch" ? 155 : 130) * fovDragScale;
+      const panSpanY = (ev.pointerType === "touch" ? 76 : 64) * fovDragScale;
       state.yaw = normYaw(state.dragStartYaw - (dx / Math.max(1, rect.width)) * panSpanX);
       state.pitch = clampPitch(state.dragStartPitch + (dy / Math.max(1, rect.height)) * panSpanY);
       audio.updateListenerYaw(state.yaw);
@@ -1423,6 +1546,17 @@ canvas.addEventListener("pointermove", (ev) => {
 canvas.addEventListener("pointerdown", (ev) => {
   if (ev.button !== undefined && ev.button !== 0) return;
   state.lastPointerType = ev.pointerType || "mouse";
+  if (ev.pointerType === "touch") {
+    state.activeTouches.set(ev.pointerId, { x: ev.clientX, y: ev.clientY });
+    if (state.activeTouches.size === 2 && state.viewMode === "booth") {
+      const pts = [...state.activeTouches.values()];
+      state.pinchStartDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      state.pinchStartFov = state.fov;
+      state.isDragging = false;
+      stopPrayer(false);
+      return;
+    }
+  }
   if (state.phase !== "playing" || state.zoomTransition) return;
   audio.unlock();
 
@@ -1468,6 +1602,7 @@ canvas.addEventListener("pointerdown", (ev) => {
 
 function finishCanvasPointer(ev) {
   if (ev && ev.pointerId !== undefined) {
+    state.activeTouches.delete(ev.pointerId);
     try {
       canvas.releasePointerCapture(ev.pointerId);
     } catch {
@@ -1575,6 +1710,11 @@ btnRef.addEventListener("pointerleave", (ev) => {
 btnRef.addEventListener("pointercancel", () => setRefHeld(false));
 
 el("btn-exit-monitor").addEventListener("click", exitMonitor);
+el("btn-fov-narrow").addEventListener("click", () => setBoothFov(state.targetFov - 6, false));
+el("btn-fov-wide").addEventListener("click", () => setBoothFov(state.targetFov + 6, false));
+el("btn-fov-reset").addEventListener("click", () => setBoothFov(FOV_DEFAULT, false));
+el("fov-slider").addEventListener("input", (ev) => setBoothFov(Number(ev.target.value), true));
+el("btn-comfort").addEventListener("click", toggleComfortMode);
 document.querySelectorAll(".compass-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     const y = Number(btn.dataset.yaw || "0");
@@ -1682,7 +1822,19 @@ window.addEventListener("keydown", (ev) => {
     return;
   }
 
-  // Booth Mode shortcuts
+  // Booth Mode shortcuts (including [ / ] / - / + FOV zoom & 0 reset)
+  if (key === "[" || key === "-") {
+    setBoothFov(state.targetFov - 6, false);
+    return;
+  }
+  if (key === "]" || key === "=" || key === "+") {
+    setBoothFov(state.targetFov + 6, false);
+    return;
+  }
+  if (key === "0") {
+    setBoothFov(FOV_DEFAULT, false);
+    return;
+  }
   if (key === "e" && !state.crisis) {
     if (Math.abs(angleDiff(state.yaw, 0)) <= 34 && state.pitch < 24) enterMonitor();
     else if (Math.abs(angleDiff(state.yaw, POSTER_YAW)) <= 23 && state.pitch < 28) openRulesModal();
@@ -1703,6 +1855,7 @@ window.addEventListener("keyup", (ev) => {
 
 window.addEventListener("blur", () => {
   state.keysHeld.clear();
+  state.activeTouches.clear();
   state.isDragging = false;
   state.prayButtonHeld = false;
   cancelSpotHold();
@@ -1733,6 +1886,11 @@ if (preview === "booth") {
   state.viewMode = "booth";
   state.yaw = Number(params.get("yaw") || "0");
   state.pitch = clampPitch(Number(params.get("pitch") || "0"));
+  if (params.get("fov")) {
+    const qFov = clampFov(Number(params.get("fov")));
+    state.fov = qFov;
+    state.targetFov = qFov;
+  }
   state.elapsedSec = 70;
   el("overlay-title").classList.add("hidden");
   const threatsN = Number(params.get("threats") || "0");

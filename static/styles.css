@@ -251,6 +251,65 @@ body.mode-booth #cctv-canvas:active {
   white-space: nowrap;
 }
 
+/* BOOTH CAMERA FOV ZOOM & COMFORT ANTI-DIZZINESS BAR */
+.booth-fov-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background: var(--dvr-inset);
+  border: 1px solid var(--dvr-border);
+  border-radius: 8px;
+}
+
+.fov-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted-label);
+  white-space: nowrap;
+}
+
+.fov-step-btn,
+.fov-val-btn,
+.fov-comfort-btn {
+  min-height: 26px;
+  padding: 2px 8px;
+  background: #191e1c;
+  border: 1px solid var(--dvr-border);
+  border-radius: 4px;
+  color: var(--phosphor-cctv);
+  font-family: var(--font-ui);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fov-val-btn {
+  font-family: var(--font-mono);
+  min-width: 42px;
+  color: var(--sodium-amber);
+}
+
+.fov-step-btn:hover,
+.fov-val-btn:hover,
+.fov-comfort-btn:hover {
+  border-color: var(--sodium-amber);
+}
+
+.fov-comfort-btn.active {
+  background: #1a2c20;
+  border-color: var(--safe-moss);
+  color: #b4f0c4;
+}
+
+.fov-slider {
+  width: 96px;
+  height: 18px;
+  accent-color: var(--sodium-amber);
+  cursor: pointer;
+}
+
 .radio-toast {
   position: absolute;
   left: 18px;
@@ -961,14 +1020,20 @@ body.mode-booth #cctv-canvas:active {
     font-size: 11.5px;
   }
 
-  .monitor-hint {
+  .monitor-hint,
+  .booth-fov-bar {
     order: 3;
     width: 100%;
+    justify-content: center;
     text-align: center;
     font-size: 11px;
-    padding: 3px 10px;
+    padding: 4px 8px;
     overflow: hidden;
-    text-overflow: ellipsis;
+  }
+
+  .fov-slider {
+    flex: 1 1 76px;
+    max-width: 130px;
   }
 
   .booth-compass {

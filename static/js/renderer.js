@@ -539,6 +539,8 @@ export class CCTVRenderer {
       yaw,
       pitchDeg = 0,
       pitchOffset = 0,
+      fovDeg = 72,
+      comfortMode = true,
       currentCamId,
       currentAnomalyId,
       threatCount,
@@ -564,39 +566,83 @@ export class CCTVRenderer {
     ctx.fillStyle = "#080a09";
     ctx.fillRect(0, 0, W, H);
 
-    // Organic first-person guard breathing & tension sway
-    const breathRate = crisisActive ? 3.8 : threatCount >= 3 ? 2.4 : 1.45;
-    const breathAmp = crisisActive ? 3.8 : threatCount >= 3 ? 2.8 : 2.0;
-    const breathY = reducedMotion ? 0 : Math.sin(t * breathRate) * breathAmp;
-    const viewYaw = ((yaw + (reducedMotion ? 0 : Math.cos(t * breathRate * 0.5) * 0.22)) % 360 + 360) % 360;
+    // Anti-motion-sickness camera stabilization: lock involuntary sway when comfortMode is active
+    const calmCamera = Boolean(reducedMotion || comfortMode);
+    const breathRate = crisisActive ? 3.4 : threatCount >= 3 ? 2.1 : 1.35;
+    const breathAmp = crisisActive ? 1.8 : 0.85;
+    const breathY = calmCamera ? 0 : Math.sin(t * breathRate) * breathAmp;
+    const viewYaw = ((yaw % 360) + 360) % 360;
 
-    const shakeX = (!reducedMotion && crisisActive) ? Math.sin(t * 36) * 5 : 0;
-    const shakeY = ((!reducedMotion && crisisActive) ? Math.cos(t * 41) * 3.5 : 0) + breathY;
+    const crisisShakeScale = calmCamera ? 0.45 : 1.0;
+    const shakeX = (!reducedMotion && crisisActive) ? Math.sin(t * 36) * 4.5 * crisisShakeScale : 0;
+    const shakeY = ((!reducedMotion && crisisActive) ? Math.cos(t * 41) * 3.0 * crisisShakeScale : 0) + breathY;
 
-    // 2-axis vertical pitch: -20° (down to desk/floor) .. +45° (up to concrete ceiling!)
-    const effPitchDeg = Math.max(-20, Math.min(45, pitchDeg + pitchOffset * 0.15));
-    const pitchPxSrc = effPitchDeg * 7.4;
+    // Adjustable Booth FOV (50° narrow zoom-in .. 105° ultra-wide low-distortion Panini/cylindrical blend)
+    const fovClamped = Math.max(50, Math.min(105, fovDeg));
+    const halfRad = (fovClamped * 0.5) * (Math.PI / 180);
+    const tanHalf = Math.tan(halfRad);
+    const cylBlend = Math.min(0.75, Math.max(0.24, (fovClamped - 46) / 80));
+    const fovZoom = Math.pow(74 / fovClamped, 0.80);
+
+    const screenXToTheta = (sx) => {
+      const u = (sx - W * 0.5) / (W * 0.5);
+      return (1 - cylBlend) * Math.atan(u * tanHalf) + cylBlend * (u * halfRad);
+    };
+
+    const thetaToScreenX = (thetaRad) => {
+      let u = thetaRad / Math.max(1e-4, halfRad);
+      for (let it = 0; it < 3; it += 1) {
+        const ut = u * tanHalf;
+        const f = (1 - cylBlend) * Math.atan(ut) + cylBlend * halfRad * u - thetaRad;
+        const df = (1 - cylBlend) * (tanHalf / (1 + ut * ut)) + cylBlend * halfRad;
+        u -= f / Math.max(1e-5, df);
+      }
+      return W * 0.5 + u * (W * 0.5) + shakeX;
+    };
+
+    const vScaleAtTheta = (thetaRad) =>
+      1 - (1 - Math.cos(thetaRad * 0.58)) * (1 - cylBlend * 0.68);
+
+    const panoBase = this.boothPano.base;
+    const panoThreat = this.boothPano.threat;
+    const hasPano = Boolean(panoBase && panoBase.complete && panoBase.naturalWidth > 0);
+    const hasThreat = Boolean(panoThreat && panoThreat.complete && panoThreat.naturalWidth > 0);
+    const meta = this.boothPano.meta || {};
+
+    const panoHRef = hasPano ? panoBase.naturalHeight : 1160;
+    const origHRef = typeof meta.orig_h === "number" ? meta.orig_h : 720;
+    const ceilPadRef = panoHRef > 900
+      ? (typeof meta.ceil_pad === "number" ? meta.ceil_pad : Math.round((panoHRef - origHRef) * (320 / 440)))
+      : 0;
+    const horizonVRef = ceilPadRef + origHRef * 0.5;
+
+    // Dynamically clamp vertical pitch so wide zoom-out (105°) never reveals black top/bottom edges
+    const edgeScaleV = ((H + 92) / origHRef) * fovZoom * vScaleAtTheta(halfRad);
+    const maxUpPx = Math.max(0, horizonVRef - (H * 0.5) / Math.max(0.2, edgeScaleV) - 6);
+    const maxDownPx = Math.min(0, (H * 0.5) / Math.max(0.2, edgeScaleV) - (panoHRef - horizonVRef) + 6);
+    const rawPitchDeg = Math.max(-20, Math.min(45, pitchDeg + pitchOffset * 0.15));
+    const pitchPxSrc = Math.max(maxDownPx, Math.min(maxUpPx, rawPitchDeg * 7.4));
+    const effPitchDeg = pitchPxSrc / 7.4;
 
     const showCeilingHaunt = Boolean(crisisActive || threatCount >= 2);
     const showWindowGhost = Boolean(crisisActive || threatCount >= 3);
     const showDoorThreat = Boolean(crisisActive || cam06Threat || doorRattle > 0.15);
 
-    const fovDeg = 82;
-    const focal = (W / 2) / Math.tan((fovDeg / 2) * (Math.PI / 180));
-    const meta = this.boothPano.meta || {};
+    const maxProjAngle = Math.max(62, fovClamped * 0.62 + 18);
 
-    // Unified 2-axis projection helper mapping (worldYawDeg, orig720Y) -> exact screen (x, y, scaleV)
-    const projectPoint = (worldDeg, origY = 360, maxAngle = 68) => {
+    // Unified 2-axis + FOV zoom projection helper mapping (worldYawDeg, orig720Y) -> exact screen (x, y, scaleV, propScale)
+    const projectPoint = (worldDeg, origY = 360, maxAngle = maxProjAngle) => {
       const diff = this._angleDiff(worldDeg, viewYaw);
       if (Math.abs(diff) >= maxAngle) return null;
       const theta = (diff * Math.PI) / 180;
-      const vScaleP = Math.cos(theta * 0.65);
-      const scaleVP = ((H + 92) / 720) * vScaleP;
+      const vScaleP = vScaleAtTheta(theta);
+      const scaleVP = ((H + 92) / origHRef) * fovZoom * vScaleP;
       return {
         diff,
-        x: W / 2 + Math.tan(theta) * focal + shakeX,
+        x: thetaToScreenX(theta),
         y: H / 2 + (origY - 360 + pitchPxSrc) * scaleVP + shakeY,
         scaleV: scaleVP,
+        propScale: fovZoom * vScaleP,
       };
     };
 
@@ -606,8 +652,8 @@ export class CCTVRenderer {
     const monOffXMeta = typeof meta.mon_offset_x === "number" ? meta.mon_offset_x : -18;
     const monHMeta = typeof meta.mon_h === "number" ? meta.mon_h : 146;
     const monOrigY = typeof meta.mon_y === "number" ? meta.mon_y : 328;
-    const deskAnchor = projectPoint(0, monOrigY + monHMeta * 0.5, 75);
-    const deskScreenX = deskAnchor ? deskAnchor.x + monOffXMeta : W / 2;
+    const deskAnchor = projectPoint(0, monOrigY + monHMeta * 0.5, 85);
+    const deskScreenX = deskAnchor ? deskAnchor.x + monOffXMeta * deskAnchor.propScale : W / 2;
     const monCenterY = deskAnchor ? deskAnchor.y : H / 2;
 
     ctx.save();
@@ -620,11 +666,6 @@ export class CCTVRenderer {
       ctx.translate(-anchorX, -anchorY);
     }
 
-    const panoBase = this.boothPano.base;
-    const panoThreat = this.boothPano.threat;
-    const hasPano = Boolean(panoBase && panoBase.complete && panoBase.naturalWidth > 0);
-    const hasThreat = Boolean(panoThreat && panoThreat.complete && panoThreat.naturalWidth > 0);
-
     // Distant monsoon sheet-lightning double flash every ~16s outside 82° window
     const lCycle = t % 16.0;
     const lightning = reducedMotion
@@ -636,14 +677,11 @@ export class CCTVRenderer {
           : 0;
 
     if (hasPano) {
-      // Seamless 2-axis cylindrical-to-rectilinear 128-strip projection supporting full Ceiling Look-Up!
       const panoW = panoBase.naturalWidth;
       const panoH = panoBase.naturalHeight;
-      const origH = typeof meta.orig_h === "number" ? meta.orig_h : 720;
-      const ceilPad = panoH > 900
-        ? (typeof meta.ceil_pad === "number" ? meta.ceil_pad : Math.round((panoH - origH) * (320 / 440)))
-        : 0;
-      const horizonV = ceilPad + origH * 0.5;
+      const origH = origHRef;
+      const ceilPad = ceilPadRef;
+      const horizonV = horizonVRef;
 
       const stripCount = 128;
       const stripW = W / stripCount;
@@ -651,13 +689,13 @@ export class CCTVRenderer {
       const winYaw = typeof meta.window_yaw_deg === "number" ? meta.window_yaw_deg : 90;
       const doorYaw = typeof meta.door_yaw_deg === "number" ? meta.door_yaw_deg : 278;
       const rattleAmt = (!reducedMotion && (doorRattle > 0 || crisisActive))
-        ? Math.max(crisisActive ? 0.65 : 0, Math.min(1, doorRattle))
+        ? Math.max(crisisActive ? 0.55 : 0, Math.min(1, doorRattle)) * crisisShakeScale
         : 0;
 
       for (let i = 0; i < stripCount; i += 1) {
         const dx = i * stripW;
         const sxCenter = dx + stripW * 0.5;
-        const theta = Math.atan((sxCenter - W / 2) / focal);
+        const theta = screenXToTheta(sxCenter);
         const thetaDeg = (theta * 180) / Math.PI;
         const rayYaw = ((viewYaw + thetaDeg) % 360 + 360) % 360;
 
@@ -675,16 +713,16 @@ export class CCTVRenderer {
         let doorShakeY = 0;
         if (rattleAmt > 0 && doorDist < 24) {
           const wDoor = 1 - doorDist / 24;
-          doorShakeX = Math.sin(t * 62) * 4.5 * rattleAmt * wDoor;
-          doorShakeY = Math.cos(t * 53) * 2.8 * rattleAmt * wDoor;
+          doorShakeX = Math.sin(t * 62) * 4.2 * rattleAmt * wDoor;
+          doorShakeY = Math.cos(t * 53) * 2.5 * rattleAmt * wDoor;
         }
 
-        const vScale = Math.cos(theta * 0.65);
-        const scaleV = ((H + 92) / origH) * vScale;
+        const vScale = vScaleAtTheta(theta);
+        const scaleV = ((H + 92) / origH) * fovZoom * vScale;
         const drawHTall = panoH * scaleV;
         const drawYTall = H / 2 + pitchPxSrc * scaleV - horizonV * scaleV + shakeY + doorShakeY;
 
-        const dTheta = Math.atan((dx + stripW - W / 2) / focal) - Math.atan((dx - W / 2) / focal);
+        const dTheta = screenXToTheta(dx + stripW) - screenXToTheta(dx);
         const srcW = Math.max(2, (dTheta / (2 * Math.PI)) * panoW);
         const safeSrcW = Math.min(srcW, panoW - srcX);
 
@@ -739,8 +777,8 @@ export class CCTVRenderer {
       walls.forEach((wall) => {
         const diff = this._angleDiff(wall.deg, viewYaw);
         if (Math.abs(diff) > 95 || !wall.img || !wall.img.complete) return;
-        const cx = W / 2 + Math.tan((diff * Math.PI) / 180) * focal + shakeX;
-        ctx.drawImage(wall.img, cx - W / 2, shakeY + pitchPxSrc, W, H);
+        const cx = thetaToScreenX((diff * Math.PI) / 180);
+        ctx.drawImage(wall.img, cx - (W * fovZoom) / 2, shakeY + pitchPxSrc, W * fovZoom, H * fovZoom);
       });
     }
 
@@ -755,15 +793,15 @@ export class CCTVRenderer {
 
     // 1. Animated Desk Props near 0°: CRT Monitor, Spinning Electric Fan & Walkie-Talkie LED
     const monOrigTop = typeof meta.mon_y === "number" ? meta.mon_y : 328;
-    const deskProj = projectPoint(0, monOrigTop);
-    if (deskProj) {
-      const mx = deskProj.x;
-      const sV = deskProj.scaleV / ((H + 92) / 720);
-      const monW = (typeof meta.mon_w === "number" ? meta.mon_w : 196) * sV;
-      const monH = (typeof meta.mon_h === "number" ? meta.mon_h : 136) * (deskProj.scaleV / ((H + 92) / 720));
-      const monOffX = (typeof meta.mon_offset_x === "number" ? meta.mon_offset_x : 0) * sV;
+    const deskProj = projectPoint(-1.15, monOrigTop);
+    const monEdgeL = projectPoint(-1.15 - 6.6, monOrigTop, 92);
+    const monEdgeR = projectPoint(-1.15 + 6.6, monOrigTop, 92);
+    if (deskProj && monEdgeL && monEdgeR) {
+      const monX = monEdgeL.x;
+      const monW = Math.max(40, monEdgeR.x - monEdgeL.x);
+      const mx = monX + monW * 0.5;
+      const monH = (typeof meta.mon_h === "number" ? meta.mon_h : 146) * deskProj.propScale;
       const monY = deskProj.y;
-      const monX = mx + monOffX - monW / 2;
 
       const miniImg = (currentAnomalyId && this.anomalyImages[currentAnomalyId]) || this.baseImages[currentCamId];
       if (miniImg && miniImg.complete && miniImg.naturalWidth > 0) {
@@ -808,7 +846,7 @@ export class CCTVRenderer {
     if (fanProj && !reducedMotion) {
       const fx = fanProj.x;
       const fy = fanProj.y;
-      const fr = typeof meta.fan_r === "number" ? meta.fan_r : 42;
+      const fr = (typeof meta.fan_r === "number" ? meta.fan_r : 42) * fanProj.propScale;
       ctx.save();
       ctx.translate(fx, fy);
       const baseSpin = t * 17.5;
@@ -908,7 +946,8 @@ export class CCTVRenderer {
     const altarProj = projectPoint(180, candleOrigY);
     if (altarProj) {
       const ax = altarProj.x;
-      const candleSpread = typeof meta.candle_spread === "number" ? meta.candle_spread : 126;
+      const aS = altarProj.propScale;
+      const candleSpread = (typeof meta.candle_spread === "number" ? meta.candle_spread : 126) * aS;
       const candleY = altarProj.y;
 
       if (!reducedMotion) {
@@ -931,10 +970,13 @@ export class CCTVRenderer {
         ctx.restore();
       }
 
+      const candleDegSpan = 14.3;
+      const cLeftProj = projectPoint(180 - candleDegSpan, candleOrigY, 92);
+      const cRightProj = projectPoint(180 + candleDegSpan, candleOrigY, 92);
       const candlePositions = [
-        { cx: ax - candleSpread, cy: candleY, lit: prayerCharges >= 1 },
-        { cx: ax + candleSpread, cy: candleY, lit: prayerCharges >= 2 },
-      ];
+        cLeftProj ? { cx: cLeftProj.x, cy: cLeftProj.y, lit: prayerCharges >= 1 } : null,
+        cRightProj ? { cx: cRightProj.x, cy: cRightProj.y, lit: prayerCharges >= 2 } : null,
+      ].filter(Boolean);
       candlePositions.forEach((c, idx) => {
         ctx.fillStyle = c.lit ? "#e6cfa0" : "#5e564a";
         ctx.fillRect(c.cx - 7, c.cy, 14, 44);
@@ -1255,13 +1297,14 @@ export class CCTVRenderer {
     }
 
     const pitchTag = pitchInt >= 5 ? ` ▲+${pitchInt}°` : pitchInt <= -5 ? ` ▼${pitchInt}°` : "";
+    const fovTag = ` • FOV ${Math.round(fovClamped)}°`;
     ctx.fillStyle = "rgba(10, 12, 11, 0.80)";
-    ctx.fillRect(28, H - 54, 372, 34);
-    ctx.font = 'bold 16px "Consolas", "Leelawadee UI", sans-serif';
+    ctx.fillRect(28, H - 54, 435, 34);
+    ctx.font = 'bold 15.5px "Consolas", "Leelawadee UI", sans-serif';
     ctx.fillStyle = "#e5dfd2";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(`${String(yawNorm).padStart(3, "0")}°${pitchTag}  ${headingLabel}`, 40, H - 37);
+    ctx.fillText(`${String(yawNorm).padStart(3, "0")}°${pitchTag}${fovTag}  ${headingLabel}`, 40, H - 37);
 
     ctx.fillStyle = "rgba(10, 12, 11, 0.72)";
     ctx.fillRect(W - 210, H - 54, 182, 34);

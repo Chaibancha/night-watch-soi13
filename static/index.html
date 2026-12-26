@@ -27,6 +27,15 @@
           <span id="chant-charges" class="hud-candles">เทียน 2/2</span>
         </div>
 
+        <div id="booth-fov-bar" class="booth-fov-bar" role="group" aria-label="Booth camera field of view">
+          <span id="lbl-fov-title" class="fov-label">มุมกล้อง</span>
+          <button id="btn-fov-narrow" class="fov-step-btn" type="button" title="ซูมเข้า / มุมแคบลง [−]">แคบ −</button>
+          <input id="fov-slider" class="fov-slider" type="range" min="50" max="105" step="1" value="72" aria-label="Booth FOV" />
+          <button id="btn-fov-wide" class="fov-step-btn" type="button" title="ซูมออก / มุมกว้างขึ้น [+]">+ กว้าง</button>
+          <button id="btn-fov-reset" class="fov-val-btn" type="button" title="รีเซ็ตมุมกล้องมาตรฐาน (72°)">72°</button>
+          <button id="btn-comfort" class="fov-comfort-btn active" type="button" title="โหมดภาพนิ่ง ลดอาการเวียนหัว">ลดเวียนหัว</button>
+        </div>
+
         <div id="monitor-hint" class="monitor-hint hidden" aria-hidden="true">
           A / D สลับกล้อง • กดค้างที่จุดผิดปกติบนภาพเพื่อแจ้งเหตุ
         </div>
@@ -113,7 +122,7 @@
       <div class="briefing-top">
         <div>
           <h1 id="title-heading">กะดึก: กล้องผีซอย 13</h1>
-          <p id="title-sub" class="briefing-sub">ป้อม รปภ. หอพักศรีสุข • Public Demo v0.7 • Full-Screen Point &amp; Hold + 360° มุมเงย</p>
+          <p id="title-sub" class="briefing-sub">ป้อม รปภ. หอพักศรีสุข • Public Demo v0.8 • ปรับซูมมุมกว้าง-แคบ + โหมดลดเวียนหัว</p>
         </div>
         <button id="btn-lang-modal" class="lang-toggle" type="button">EN</button>
       </div>
