@@ -30,9 +30,11 @@ export class CCTVRenderer {
     // Pre-baked scanline pattern
     this.scanPattern = this._bakeScanPattern();
 
-    // Photorealistic CCTV & 360° Guard Booth Panorama asset cache (v0.5)
+    // Photorealistic CCTV, Live Veo Video Loops & 360° Guard Booth Panorama cache (v1.1)
     this.baseImages = {};
     this.anomalyImages = {};
+    this.anomalyVideos = {};
+    this.activeVideoId = null;
     this.boothImages = {};
     this.boothPano = { base: null, threat: null, meta: null };
     this.assetsLoaded = 0;
@@ -40,17 +42,63 @@ export class CCTVRenderer {
     this.preloadAssets();
   }
 
+  getLoadProgress() {
+    const total = Math.max(1, this.assetsTotal);
+    const loaded = Math.min(total, this.assetsLoaded);
+    return { loaded, total, ratio: loaded / total };
+  }
+
   preloadAssets() {
+    const markDone = () => {
+      this.assetsLoaded += 1;
+    };
+
     const loadOne = (src, store, key) => {
       this.assetsTotal += 1;
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        markDone();
+      };
       const img = new Image();
       img.decoding = "async";
       img.onload = () => {
         store[key] = img;
-        this.assetsLoaded += 1;
+        done();
       };
+      img.onerror = done;
       img.src = src;
     };
+
+    const loadVideoLoop = (anomId, src) => {
+      this.assetsTotal += 1;
+      let settled = false;
+      const done = () => {
+        if (settled) return;
+        settled = true;
+        markDone();
+      };
+      const vid = document.createElement("video");
+      vid.src = src;
+      vid.muted = true;
+      vid.loop = true;
+      vid.playsInline = true;
+      vid.preload = "metadata";
+      vid.addEventListener("loadedmetadata", done, { once: true });
+      vid.addEventListener("loadeddata", done, { once: true });
+      vid.addEventListener("error", done, { once: true });
+      this.anomalyVideos[anomId] = vid;
+    };
+
+    // Pre-register the 4 Google Flow live-motion CCTV horror video feeds
+    const liveVideoMap = {
+      c1_wet_footprints: "assets/videos/anom_corridor_walk.mp4",
+      c2_pret_boss: "assets/videos/anom_courtyard_pret.mp4",
+      c3_raincoat_man: "assets/videos/anom_lobby_intruder.mp4",
+      c5_nangram_boss: "assets/videos/anom_nangram_dance.mp4",
+    };
+    Object.entries(liveVideoMap).forEach(([aid, vsrc]) => loadVideoLoop(aid, vsrc));
 
     fetch("assets/manifest.json", { cache: "no-cache" })
       .then((r) => (r.ok ? r.json() : null))
@@ -134,16 +182,43 @@ export class CCTVRenderer {
       anomalyId === "c4_negative_split" ||
       anomalyId === "c6_glitch_666";
 
+    // Sync active live CCTV video loop playback (pause non-viewed video feeds to save CPU)
+    const desiredVidId = (!referenceView && !liveSignalAnom && anomalyId && this.anomalyVideos[anomalyId])
+      ? anomalyId
+      : null;
+    if (this.activeVideoId !== desiredVidId) {
+      if (this.activeVideoId && this.anomalyVideos[this.activeVideoId]) {
+        try {
+          this.anomalyVideos[this.activeVideoId].pause();
+        } catch {
+          // Ignore
+        }
+      }
+      this.activeVideoId = desiredVidId;
+      if (desiredVidId && this.anomalyVideos[desiredVidId]) {
+        const vEl = this.anomalyVideos[desiredVidId];
+        if (vEl.preload !== "auto") vEl.preload = "auto";
+        vEl.play().catch(() => {});
+      }
+    } else if (desiredVidId && this.anomalyVideos[desiredVidId]?.paused) {
+      this.anomalyVideos[desiredVidId].play().catch(() => {});
+    }
+
+    const activeVid = desiredVidId ? this.anomalyVideos[desiredVidId] : null;
+    const usedLiveVideo = Boolean(activeVid && activeVid.readyState >= 2 && activeVid.videoWidth > 0);
+
     const photoToDraw = referenceView
       ? this.baseImages[camera.id]
       : (!liveSignalAnom && anomalyId && this.anomalyImages[anomalyId])
         ? this.anomalyImages[anomalyId]
         : this.baseImages[camera.id];
 
-    const usedPhoto = Boolean(photoToDraw && photoToDraw.complete && photoToDraw.naturalWidth > 0);
+    const usedPhoto = usedLiveVideo || Boolean(photoToDraw && photoToDraw.complete && photoToDraw.naturalWidth > 0);
 
-    if (usedPhoto) {
-      this._drawPhotoFrame(sctx, photoToDraw, anomalyId, isBoss && !referenceView, t, Boolean(referenceView));
+    if (usedLiveVideo) {
+      this._drawPhotoFrame(sctx, activeVid, anomalyId, isBoss && !referenceView, t, false, true);
+    } else if (usedPhoto) {
+      this._drawPhotoFrame(sctx, photoToDraw, anomalyId, isBoss && !referenceView, t, Boolean(referenceView), false);
     } else {
       // Graceful procedural fallback before photo assets finish loading
       switch (camera.id) {
@@ -170,11 +245,16 @@ export class CCTVRenderer {
       }
     }
 
+    if (!referenceView) {
+      this._drawAmbientRoomLife(sctx, camera.id, anomalyId, usedLiveVideo, t);
+    }
     if (!referenceView && anomalyId) {
       if (irOnly) {
         this._drawIRSpectralEntity(sctx, anomalyId, irMode, t);
       }
-      this._drawLiveAnomalyMotion(sctx, anomalyId, viewDurationSec, irMode, t);
+      if (!usedLiveVideo) {
+        this._drawLiveAnomalyMotion(sctx, anomalyId, viewDurationSec, irMode, t);
+      }
     }
     sctx.restore();
 
@@ -429,12 +509,12 @@ export class CCTVRenderer {
     ctx.restore();
   }
 
-  _drawPhotoFrame(ctx, img, anomalyId, isBoss, t, referenceView) {
-    let scale = 1.012;
+  _drawPhotoFrame(ctx, img, anomalyId, isBoss, t, referenceView, isLiveVideo = false) {
+    let scale = isLiveVideo ? 1.02 : 1.012;
     let dx = 0;
     let dy = 0;
 
-    if (!referenceView) {
+    if (!referenceView && !isLiveVideo) {
       // Subtle sensor micro-breathing so still surveillance photo feels alive
       scale += Math.sin(t * 0.65) * 0.004;
       if (isBoss) {
@@ -460,6 +540,77 @@ export class CCTVRenderer {
       ctx.fillStyle = "rgba(0,0,0,0.14)";
       ctx.fillRect(0, 0, W, H);
     }
+  }
+
+  /**
+   * Subtle ambient dormitory life across all 6 cameras so even normal CCTV feeds feel live!
+   */
+  _drawAmbientRoomLife(ctx, camId, anomalyId, usedLiveVideo, t) {
+    if (usedLiveVideo) return;
+    ctx.save();
+    if (camId === "cam01") {
+      // Night moth fluttering around the ceiling fluorescent tube
+      const mx = W * 0.50 + Math.sin(t * 5.8) * 34 + Math.cos(t * 13.1) * 11;
+      const my = H * 0.14 + Math.cos(t * 7.2) * 12;
+      ctx.fillStyle = "rgba(225, 232, 214, 0.55)";
+      ctx.beginPath();
+      ctx.ellipse(mx, my, 3.2, 1.8, t * 8, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (camId === "cam02") {
+      // Diagonal monsoon rain streaks falling through the courtyard shrine streetlamp
+      ctx.strokeStyle = "rgba(205, 220, 232, 0.18)";
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      for (let i = 0; i < 28; i += 1) {
+        const rx = (((i * 97.3) - t * 90) % (W + 120) + (W + 120)) % (W + 120) - 40;
+        const ry = (((i * 63.7) + t * (520 + (i % 4) * 55)) % (H + 60)) - 30;
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 10, ry + 34);
+      }
+      ctx.stroke();
+    } else if (camId === "cam03") {
+      // Gentle curling incense smoke wisp near the lobby wall altar
+      ctx.strokeStyle = "rgba(225, 220, 208, 0.13)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      const ax = W * 0.26;
+      const ay = H * 0.28;
+      for (let k = 0; k <= 7; k += 1) {
+        const f = k / 7;
+        const sx = ax + Math.sin(t * 2.3 + f * 4.5) * (3 + f * 10);
+        const sy = ay - f * 46;
+        if (k === 0) ctx.moveTo(sx, sy);
+        else ctx.lineTo(sx, sy);
+      }
+      ctx.stroke();
+    } else if (camId === "cam04") {
+      // Subtle swaying overhead light reflection & drum glass glints
+      const shimmer = 0.04 + 0.03 * Math.sin(t * 3.6);
+      this._drawGlow(ctx, W * 0.62, H * 0.56, 56, `rgba(200, 224, 218, ${shimmer})`);
+    } else if (camId === "cam05") {
+      // Dust motes drifting slowly through the storage bulb beam
+      for (let m = 0; m < 8; m += 1) {
+        const dx = W * (0.25 + ((m * 0.19 + t * 0.014) % 0.55));
+        const dy = H * (0.18 + ((m * 0.23 + Math.sin(t * 0.7 + m) * 0.04) % 0.52));
+        ctx.fillStyle = "rgba(232, 226, 206, 0.24)";
+        ctx.beginPath();
+        ctx.arc(dx, dy, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (camId === "cam06") {
+      // Wind-blown rain mist drifting past the exterior stairwell left side
+      ctx.strokeStyle = "rgba(200, 216, 226, 0.16)";
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i < 14; i += 1) {
+        const rx = (((i * 41.7) - t * 65) % 440 + 440) % 440;
+        const ry = (((i * 83.1) + t * 470) % H);
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 8, ry + 26);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   renderJumpscare({ anomalyId, progress, reducedMotion }) {
@@ -594,31 +745,36 @@ export class CCTVRenderer {
     const shakeX = (!reducedMotion && crisisActive) ? Math.sin(t * 36) * 4.5 * crisisShakeScale : 0;
     const shakeY = ((!reducedMotion && crisisActive) ? Math.cos(t * 41) * 3.0 * crisisShakeScale : 0) + breathY;
 
-    // Adjustable Booth FOV (50° narrow zoom-in .. 105° ultra-wide low-distortion Panini/cylindrical blend)
-    const fovClamped = Math.max(50, Math.min(105, fovDeg));
+    // True 1:1 Isotropic (Un-Stretched!) Panini-Cylindrical Booth Projection (v1.1)
+    // Source panorama is 2512×1160 with 1:1 square pixels (CRT screen 172×132 = 4:3, fan = circle).
+    // Matching vertical magnification scaleV to horizontal angular pixel density eliminates 100% of horizontal stretching!
+    const fovClamped = Math.max(108, Math.min(152, fovDeg >= 100 ? fovDeg : 132));
     const halfRad = (fovClamped * 0.5) * (Math.PI / 180);
-    const tanHalf = Math.tan(halfRad);
-    const cylBlend = Math.min(0.75, Math.max(0.24, (fovClamped - 46) / 80));
-    const fovZoom = Math.pow(74 / fovClamped, 0.80);
+    const tanHalf = Math.tan(Math.min(1.32, halfRad * 0.85));
+    const cylBlend = 0.88;
 
     const screenXToTheta = (sx) => {
       const u = (sx - W * 0.5) / (W * 0.5);
-      return (1 - cylBlend) * Math.atan(u * tanHalf) + cylBlend * (u * halfRad);
+      const raw = (1 - cylBlend) * Math.atan(u * tanHalf) + cylBlend * (u * halfRad);
+      const edgeRaw = (1 - cylBlend) * Math.atan(tanHalf) + cylBlend * halfRad;
+      return (raw / Math.max(1e-4, edgeRaw)) * halfRad;
     };
 
     const thetaToScreenX = (thetaRad) => {
+      const edgeRaw = (1 - cylBlend) * Math.atan(tanHalf) + cylBlend * halfRad;
+      const targetRaw = (thetaRad / Math.max(1e-4, halfRad)) * edgeRaw;
       let u = thetaRad / Math.max(1e-4, halfRad);
       for (let it = 0; it < 3; it += 1) {
         const ut = u * tanHalf;
-        const f = (1 - cylBlend) * Math.atan(ut) + cylBlend * halfRad * u - thetaRad;
+        const f = (1 - cylBlend) * Math.atan(ut) + cylBlend * halfRad * u - targetRaw;
         const df = (1 - cylBlend) * (tanHalf / (1 + ut * ut)) + cylBlend * halfRad;
         u -= f / Math.max(1e-5, df);
       }
       return W * 0.5 + u * (W * 0.5) + shakeX;
     };
 
-    const vScaleAtTheta = (thetaRad) =>
-      1 - (1 - Math.cos(thetaRad * 0.58)) * (1 - cylBlend * 0.68);
+    // Gentle vertical perspective falloff (<4% at edges) so walls stay straight and un-stretched
+    const vScaleAtTheta = (thetaRad) => 1 - 0.035 * (1 - Math.cos(thetaRad * 0.65));
 
     const panoBase = this.boothPano.base;
     const panoThreat = this.boothPano.threat;
@@ -626,6 +782,7 @@ export class CCTVRenderer {
     const hasThreat = Boolean(panoThreat && panoThreat.complete && panoThreat.naturalWidth > 0);
     const meta = this.boothPano.meta || {};
 
+    const panoWRef = hasPano ? panoBase.naturalWidth : 2512;
     const panoHRef = hasPano ? panoBase.naturalHeight : 1160;
     const origHRef = typeof meta.orig_h === "number" ? meta.orig_h : 720;
     const ceilPadRef = panoHRef > 900
@@ -633,44 +790,49 @@ export class CCTVRenderer {
       : 0;
     const horizonVRef = ceilPadRef + origHRef * 0.5;
 
-    // Dynamically clamp vertical pitch so wide zoom-out (105°) never reveals black top/bottom edges
-    const edgeScaleV = ((H + 92) / origHRef) * fovZoom * vScaleAtTheta(halfRad);
+    // Exact 1:1 square-pixel isotropic scale: horizontal pixels per panorama pixel at center
+    const panoPxPerRad = panoWRef / (2 * Math.PI);
+    const centerDTheta = Math.max(1e-5, screenXToTheta(W * 0.5 + 8) - screenXToTheta(W * 0.5 - 8));
+    const isoBaseScale = 16 / (centerDTheta * panoPxPerRad);
+    const fovZoom = isoBaseScale;
+
+    // Dynamically clamp vertical pitch so 152° wide view never reveals black top/bottom edges
+    const edgeScaleV = isoBaseScale * vScaleAtTheta(halfRad);
     const maxUpPx = Math.max(0, horizonVRef - (H * 0.5) / Math.max(0.2, edgeScaleV) - 6);
     const maxDownPx = Math.min(0, (H * 0.5) / Math.max(0.2, edgeScaleV) - (panoHRef - horizonVRef) + 6);
     const rawPitchDeg = Math.max(-20, Math.min(45, pitchDeg + pitchOffset * 0.15));
-    const pitchPxSrc = Math.max(maxDownPx, Math.min(maxUpPx, rawPitchDeg * 7.4));
-    const effPitchDeg = pitchPxSrc / 7.4;
+    const pitchPxSrc = Math.max(maxDownPx, Math.min(maxUpPx, rawPitchDeg * 6.8));
+    const effPitchDeg = pitchPxSrc / 6.8;
 
     const showCeilingHaunt = Boolean(crisisActive || threatCount >= 2);
     const showWindowGhost = Boolean(crisisActive || threatCount >= 3);
     const showDoorThreat = Boolean(crisisActive || cam06Threat || doorRattle > 0.15);
 
-    const maxProjAngle = Math.max(62, fovClamped * 0.62 + 18);
+    const maxProjAngle = Math.max(76, fovClamped * 0.56 + 16);
 
-    // Unified 2-axis + FOV zoom projection helper mapping (worldYawDeg, orig720Y) -> exact screen (x, y, scaleV, propScale)
+    // Unified 2-axis 1:1 isotropic projection helper mapping (worldYawDeg, orig720Y) -> exact screen (x, y, scaleV, propScale)
     const projectPoint = (worldDeg, origY = 360, maxAngle = maxProjAngle) => {
       const diff = this._angleDiff(worldDeg, viewYaw);
       if (Math.abs(diff) >= maxAngle) return null;
       const theta = (diff * Math.PI) / 180;
       const vScaleP = vScaleAtTheta(theta);
-      const scaleVP = ((H + 92) / origHRef) * fovZoom * vScaleP;
+      const scaleVP = isoBaseScale * vScaleP;
       return {
         diff,
         x: thetaToScreenX(theta),
         y: H / 2 + (origY - 360 + pitchPxSrc) * scaleVP + shakeY,
         scaleV: scaleVP,
-        propScale: fovZoom * vScaleP,
+        propScale: scaleVP,
       };
     };
 
-    // Smooth camera zoom into / out of the 0° CRT monitor glass
+    // Smooth camera zoom into / out of the CRT monitor glass (centered at yaw=-0.5°, origY=336..468)
     const zClamped = Math.min(1, Math.max(0, monitorZoom));
     const zoomEase = zClamped * zClamped * (3 - 2 * zClamped);
-    const monOffXMeta = typeof meta.mon_offset_x === "number" ? meta.mon_offset_x : -18;
-    const monHMeta = typeof meta.mon_h === "number" ? meta.mon_h : 146;
-    const monOrigY = typeof meta.mon_y === "number" ? meta.mon_y : 328;
-    const deskAnchor = projectPoint(0, monOrigY + monHMeta * 0.5, 85);
-    const deskScreenX = deskAnchor ? deskAnchor.x + monOffXMeta * deskAnchor.propScale : W / 2;
+    const monOrigY = 336;
+    const monHMeta = 132;
+    const deskAnchor = projectPoint(-0.5, monOrigY + monHMeta * 0.5, 95);
+    const deskScreenX = deskAnchor ? deskAnchor.x : W / 2;
     const monCenterY = deskAnchor ? deskAnchor.y : H / 2;
 
     ctx.save();
@@ -735,7 +897,7 @@ export class CCTVRenderer {
         }
 
         const vScale = vScaleAtTheta(theta);
-        const scaleV = ((H + 92) / origH) * fovZoom * vScale;
+        const scaleV = isoBaseScale * vScale;
         const drawHTall = panoH * scaleV;
         const drawYTall = H / 2 + pitchPxSrc * scaleV - horizonV * scaleV + shakeY + doorShakeY;
 
@@ -808,20 +970,25 @@ export class CCTVRenderer {
       this._drawGlow(ctx, bulbProj.x, bulbProj.y, 180, `rgba(255, 214, 138, ${0.26 * bulbFlicker})`);
     }
 
-    // 1. Animated Desk Props near 0°: CRT Monitor, Spinning Electric Fan & Walkie-Talkie LED
-    const monOrigTop = typeof meta.mon_y === "number" ? meta.mon_y : 328;
-    const deskProj = projectPoint(-1.15, monOrigTop);
-    const monEdgeL = projectPoint(-1.15 - 6.6, monOrigTop, 92);
-    const monEdgeR = projectPoint(-1.15 + 6.6, monOrigTop, 92);
+    // 1. Animated Desk Props near 0°: CRT Monitor (exact pixel bounds x=1164..1336, origY=336..468), Spinning Fan & Walkie LED
+    const monOrigTop = 336;
+    const deskProj = projectPoint(-0.5, monOrigTop);
+    const monEdgeL = projectPoint(-12.8, monOrigTop, 96);
+    const monEdgeR = projectPoint(11.8, monOrigTop, 96);
     if (deskProj && monEdgeL && monEdgeR) {
       const monX = monEdgeL.x;
       const monW = Math.max(40, monEdgeR.x - monEdgeL.x);
       const mx = monX + monW * 0.5;
-      const monH = (typeof meta.mon_h === "number" ? meta.mon_h : 146) * deskProj.propScale;
+      const monH = 132 * deskProj.scaleV;
       const monY = deskProj.y;
 
-      const miniImg = (currentAnomalyId && this.anomalyImages[currentAnomalyId]) || this.baseImages[currentCamId];
-      if (miniImg && miniImg.complete && miniImg.naturalWidth > 0) {
+      const miniVid = currentAnomalyId && this.anomalyVideos[currentAnomalyId];
+      const useMiniVid = Boolean(miniVid && miniVid.readyState >= 2 && miniVid.videoWidth > 0);
+      const miniImg = useMiniVid
+        ? miniVid
+        : ((currentAnomalyId && this.anomalyImages[currentAnomalyId]) || this.baseImages[currentCamId]);
+      if (useMiniVid && miniVid.paused) miniVid.play().catch(() => {});
+      if (miniImg && (useMiniVid || (miniImg.complete && miniImg.naturalWidth > 0))) {
         ctx.save();
         ctx.globalAlpha = 0.68 + Math.sin(t * 14) * 0.05;
         ctx.beginPath();
@@ -924,7 +1091,7 @@ export class CCTVRenderer {
       const wx2 = pR ? pR.x : Math.min(W, winCenterProj.x + 260);
       const ww = Math.max(0, wx2 - wx1);
       const wy = winCenterProj.y;
-      const wh = 376 * (winCenterProj.scaleV / ((H + 92) / 720));
+      const wh = 376 * winCenterProj.scaleV;
 
       if (ww > 18) {
         ctx.save();
@@ -1314,14 +1481,14 @@ export class CCTVRenderer {
     }
 
     const pitchTag = pitchInt >= 5 ? ` ▲+${pitchInt}°` : pitchInt <= -5 ? ` ▼${pitchInt}°` : "";
-    const fovTag = ` • FOV ${Math.round(fovClamped)}°`;
+    const zoomPctTag = ` • ${Math.round((132 / fovClamped) * 100)}%`;
     ctx.fillStyle = "rgba(10, 12, 11, 0.80)";
     ctx.fillRect(28, H - 54, 435, 34);
     ctx.font = 'bold 15.5px "Consolas", "Leelawadee UI", sans-serif';
     ctx.fillStyle = "#e5dfd2";
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.fillText(`${String(yawNorm).padStart(3, "0")}°${pitchTag}${fovTag}  ${headingLabel}`, 40, H - 37);
+    ctx.fillText(`${String(yawNorm).padStart(3, "0")}°${pitchTag}${zoomPctTag}  ${headingLabel}`, 40, H - 37);
 
     ctx.fillStyle = "rgba(10, 12, 11, 0.72)";
     ctx.fillRect(W - 210, H - 54, 182, 34);

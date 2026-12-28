@@ -1,39 +1,31 @@
-# กะดึก: กล้องผีซอย 13 (NIGHT WATCH: SOI 13 — Public Demo v1.0)
+# กะดึก: กล้องผีซอย 13 (NIGHT WATCH: SOI 13 — Public Demo v1.1)
 
 Playable HTML5 **Steam-Ready Vertical Slice** of a Thai **360° Guard Booth & Full-Screen Theater CRT** CCTV anomaly-spotting horror game (PC & Mobile touch ready).
 
 🌐 **Play Live in Browser (GitHub Pages):** https://chaibancha.github.io/night-watch-soi13/
 
-## Key Features in Public Demo v1.0
-- **27 Unique Thai Folklore & Dormitory Anomalies (`CAM 01` – `CAM 06`):** Includes **3 Lethal Boss Threats** (Courtyard *Pret*, Shattered Cabinet *Nang Ram*, Booth Door Breach), **3 IR-Only Spectral Entities** hidden from normal color optics with eerie camera-mic weeping/whispers/giggles, and **Live Surveillance Micro-Animations** (eye glints, doll twitches, crimson incense smoke, and residual mimic echoes).
-- **`แฟ้มคดีผีซอย 13` (Persistent Anomaly Compendium & Lore Dossier):** Unlock all 27 CCTV evidence snapshots and bilingual Thai/English case backstories tying Room 303, the 2541 Nang Ram cabinet, and Srisuk Dormitory together.
-- **Cold-Open Shift Handover & `06:00 AM` Cliffhanger Twist Ending:** Uncover the truth behind Head Guard **Uncle Sommai (`ลุงสมหมาย`)** and the battery-less walkie-talkie on your desk.
-- **1-Life Maniac Mode (`โหมดกะนรก`) & Challenge Shift Seeds (`รหัสกะ`):** One false report or missed breach ends the shift — share a Shift Seed code so streamers and friends face the exact same anomaly sequence.
-- **2-Axis 360° Guard Booth + Ceiling Look-Up + Comfort Optics:** Look up at the red *Pha Yant* ceiling talisman, adjust **Panini low-distortion FOV (`50°–105°`)**, toggle **Comfort Mode (`ลดเวียนหัว ✓`)**, and tune the **4-Channel Audio Mixer** (Master, Thai 7-TET BGM, Ghosts/SFX, Walkie-Talkie).
+## What's New in Public Demo v1.1
+- **Google Flow Veo 3.1 Cinematic Videos (`$0` API Cost):**
+  - **Cinematic Story Intro Video (`story_intro.mp4`):** Walking through midnight monsoon rain in Soi 13 into Srisuk Dormitory's guard booth.
+  - **Full-Motion Horror Jumpscare Loss Videos (`death_female.mp4` & `death_male.mp4`):** Terrifying crowned Nang Ram shattering the CRT monitor glass, or demon bursting through the frosted security door — followed by returning cleanly to the Main Menu (`หน้าแรก`).
+  - **4 Live-Motion CCTV Ghost Video Feeds:** Watch the **Nang Ram ghost actively dancing** in `CAM 05`, a **soaked long-haired spirit limping down the corridor** in `CAM 01`, a **wet-raincoat intruder walking across the lobby** in `CAM 03`, and a **towering figure stalking behind the Spirit Shrine in heavy rain** in `CAM 02` — plus live ambient motion across all 6 cameras!
+- **True 1:1 Un-Stretched 360° Booth Camera + Manual WASD / Arrow-Key Look:** Fixed isotropic panorama aspect ratio (`1.00:1` square pixels — circular fan, authentic 4:3 CRT glass, zero horizontal stretching!) and removed quick-teleport buttons so turning manually with **Arrow Keys (`◄ ▲ ▼ ►`) or `W A S D`** builds genuine dread.
+- **True 360° Spatial 3D Guard Booth SFX:** Real-time `StereoPannerNode` + head-shadow lowpass filtering for **window glass knuckle taps (`82°` right)**, **heavy guard-door knocks & latch jiggles (`278°` left)**, **ghostly whispers creeping behind your neck**, and **wet barefoot steps overhead**.
+- **DVR-04 Boot Loading Screen & Unified Corner Settings Gear (`⚙`):** Preloads all photos & videos cleanly on launch and consolidates all audio/camera/language/display controls into a single top-right `⚙ ตั้งค่า` button (`[O]`).
 
 ## Controls (PC & Mobile)
-- **ปัดนิ้ว / ลากเมาส์ / `A`, `D`, `W`, `S`** — หมุนมองรอบป้อมยาม **360° + ก้ม-เงยดูเพดาน** (`0°` โต๊ะมอนิเตอร์, `เงยเพดาน +38°` ดูผ้ายันต์แดง & ช่องเพดาน, `82°` หน้าต่างซอย 13, `180°` หิ้งพระ, `224°` ใบกฎเหล็กบนกำแพง, `278°` ประตูป้อมยาม)
-- **หมุนลูกกลิ้งเมาส์ / ถ่าง 2 นิ้วซูม / แถบ `มุมกล้อง` (`[`, `]`, `0`)** — ปรับซูมความกว้าง-แคบของมุมกล้องในป้อมยาม (**`50°` – `105°`**) พร้อมโหมด **`ลดเวียนหัว ✓`**
-- **แตะจอมอนิเตอร์ / `E`** — ซูมเข้าส่องกล้องวงจรปิดเต็มจอ (`A / D` หรือ `1–6` สลับกล้อง `CAM 01` – `CAM 06`, `Esc` / `S` ถอยกลับป้อม)
-- **คลิกซ้ายค้าง / แตะค้างตรงจุดผิดปกติบนภาพ (`1.45s`)** — **แจ้งเหตุแบบชี้จุด (Spatial Point & Hold)** ปล่อยมือก่อนวงแหวนเต็ม = ยกเลิกฟรี; ชี้ถูกจุด = ล้างอาถรรพ์พร้อมลดแต้มพลาดคืน 1 แต้ม
-- **`N`** — เปิด/ปิดโหมด **IR Night Vision** (จำเป็นต้องเปิดเมื่อไมค์กล้องจับเสียงสะอื้น/เสียงกระซิบเพื่อเผยร่างผีซ่อน!)
+- **ปุ่มลูกศร `◄ ▲ ▼ ►` / `W A S D` / ลากหน้าจอ** — หันมองรอบป้อมยาม **360° + ก้ม-เงยดูเพดาน** ด้วยตัวเอง
+- **แตะจอมอนิเตอร์ / `E`** — ซูมเข้าส่องกล้องวงจรปิดเต็มจอ (`A / D` หรือ `◄ ►` หรือ `1–6` สลับกล้อง `CAM 01` – `CAM 06`, `Esc` / `S` ถอยกลับป้อม)
+- **คลิกซ้ายค้าง / แตะค้างตรงจุดผิดปกติหรือร่างผีที่กำลังขยับ (`1.45s`)** — **แจ้งเหตุแบบชี้จุด (Spatial Point & Hold)**
+- **`N`** — เปิด/ปิดโหมด **IR Night Vision** ส่องผีที่ซ่อนอยู่ในความมืดเมื่อไมค์กล้องจับเสียงสะอื้น/เสียงกระซิบ
 - **`Tab` (กดค้าง)** — เปิดแฟ้มภาพต้นกะ (`00:00`) เทียบหาของที่หายไป
-- **`C`** — เปิด **แฟ้มคดีผีซอย 13 (0/27)** • **`O`** — เมนูตั้งค่าเสียงแยก 4 หมวด • **`G`** — อ่านกฎเหล็กบนกำแพง
-- **กดค้างหน้าหิ้งพระ (`180°`) / `Space` / ปุ่มสวดมนต์** — **พนมมือสวดมนต์เสียงจริง** (*"นะโม ตัสสะ..."*) ขับไล่ผีบุกป้อม
+- **หันหลังไปที่หิ้งพระ (`180°`) แล้วกด `Space` ค้าง** — **พนมมือสวดมนต์เสียงจริง** ขับไล่ผีบุกป้อม
+- **มุมขวาบน `⚙ ตั้งค่า` (`O`)** — ปรับเสียง 4 หมวด, ซูมป้อมยาม, โหมดลดเวียนหัว, ภาษา และเต็มจอ • **`C`** — เปิด **แฟ้มคดีผีซอย 13 (0/27)**
 
-## Run Locally
+## Run Locally & Build Package
 ```bash
 python server.py
-```
-Then open `http://127.0.0.1:8091`.
-
-Health check (PSIC Project Health Contract v1.0):
-- `GET http://127.0.0.1:8091/api/health`
-- `python server.py --write-health-only` (updates `data/health.json`)
-
-## Build itch.io Package & Run Tests
-```bash
 python scripts/build_itch_zip.py
 python -m unittest discover -s tests -v
 ```
-Output package: `dist/night_watch_soi13_itch_v1.0.zip`
+Output package: `dist/night_watch_soi13_itch_v1.1.zip`

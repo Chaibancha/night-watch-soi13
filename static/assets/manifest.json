@@ -1,5 +1,14 @@
 {
-  "version": "0.7",
+  "version": "1.1",
+  "videos": {
+    "story_intro": "assets/videos/story_intro.mp4",
+    "death_female": "assets/videos/death_female.mp4",
+    "death_male": "assets/videos/death_male.mp4",
+    "c1_wet_footprints": "assets/videos/anom_corridor_walk.mp4",
+    "c2_pret_boss": "assets/videos/anom_courtyard_pret.mp4",
+    "c3_raincoat_man": "assets/videos/anom_lobby_intruder.mp4",
+    "c5_nangram_boss": "assets/videos/anom_nangram_dance.mp4"
+  },
   "size": [
     1280,
     720

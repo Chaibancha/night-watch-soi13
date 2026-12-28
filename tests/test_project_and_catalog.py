@@ -135,7 +135,7 @@ class TestNightWatchPrototype(unittest.TestCase):
 
         zip_path = build_itch_zip.build_zip()
         self.assertTrue(zip_path.exists())
-        self.assertEqual(zip_path.name, "night_watch_soi13_itch_v1.0.zip")
+        self.assertEqual(zip_path.name, "night_watch_soi13_itch_v1.1.zip")
         tracks = json.loads((audio_dir / "tracks.json").read_text(encoding="utf-8"))
         self.assertEqual(tracks["bgm"]["title"], "assets/audio/bgm_title.mp3")
         self.assertEqual(tracks["bgm"]["ambient"], "assets/audio/bgm_ambient_thai.mp3")
@@ -173,6 +173,13 @@ class TestNightWatchPrototype(unittest.TestCase):
                 "assets/booth/east_window_ghost.jpg",
                 "assets/booth/pano_booth_base.jpg",
                 "assets/booth/pano_booth_threat.jpg",
+                "assets/videos/story_intro.mp4",
+                "assets/videos/death_female.mp4",
+                "assets/videos/death_male.mp4",
+                "assets/videos/anom_nangram_dance.mp4",
+                "assets/videos/anom_corridor_walk.mp4",
+                "assets/videos/anom_lobby_intruder.mp4",
+                "assets/videos/anom_courtyard_pret.mp4",
             ):
                 self.assertIn(req, names, f"ZIP missing {req}")
 
@@ -190,8 +197,16 @@ class TestNightWatchPrototype(unittest.TestCase):
             self.assertGreater(p.stat().st_size, 500)
 
         index_html = (PROJECT_ROOT / "static" / "index.html").read_text(encoding="utf-8")
+        # Quick-teleport compass buttons MUST be removed per v1.1 manual WASD/Arrow control requirement
+        self.assertNotIn('id="booth-compass"', index_html, "booth-compass teleport bar should be removed in v1.1")
         for needle in (
             "touch-action-btn",
+            "overlay-loading",
+            "overlay-story-video",
+            "jumpscare-video-layer",
+            "btn-corner-settings",
+            "booth-manual-hint",
+            "title-last-death",
             "overlay-rules",
             "overlay-intro",
             "overlay-compendium",
@@ -201,10 +216,18 @@ class TestNightWatchPrototype(unittest.TestCase):
             "input-shift-seed",
             "door-toast",
             "user-scalable=no",
-            "booth-fov-bar",
-            "fov-slider",
         ):
             self.assertIn(needle, index_html, f"Missing hook {needle} in index.html")
+
+        audio_js = (PROJECT_ROOT / "static" / "js" / "audio.js").read_text(encoding="utf-8")
+        for sfx_fn in (
+            "playSpatialWindowTap",
+            "playSpatialDoorKnock",
+            "playSpatialWhisper",
+            "playSpatialCeilingSteps",
+            "playBootTick",
+        ):
+            self.assertIn(sfx_fn, audio_js, f"Missing 360 spatial SFX method {sfx_fn} in audio.js")
 
 
 if __name__ == "__main__":

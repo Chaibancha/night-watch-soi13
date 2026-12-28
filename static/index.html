@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#070908" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>กะดึก: กล้องผีซอย 13 — Night Watch: Soi 13 (Demo v1.0)</title>
+  <title>กะดึก: กล้องผีซอย 13 — Night Watch: Soi 13 (Demo v1.1)</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <main class="theater-shell" aria-label="Night Watch Guard Booth">
     <div class="crt-bezel">
-      <!-- TOP DVR HARDWARE STATUS BAR (Never overlaps CRT screen glass!) -->
+      <!-- CLEAN TOP DVR STATUS BAR + CORNER SETTINGS GEAR BUTTON -->
       <header class="dvr-top-bar">
         <div class="hud-top-left" aria-live="polite">
           <span id="shift-clock" class="hud-clock">00:00</span>
@@ -28,17 +28,8 @@
           <span id="chant-charges" class="hud-candles">เทียน 2/2</span>
         </div>
 
-        <div id="booth-fov-bar" class="booth-fov-bar" role="group" aria-label="Booth camera field of view">
-          <span id="lbl-fov-title" class="fov-label">มุมกล้อง</span>
-          <button id="btn-fov-narrow" class="fov-step-btn" type="button" title="ซูมเข้า / มุมแคบลง [−]">แคบ −</button>
-          <input id="fov-slider" class="fov-slider" type="range" min="50" max="105" step="1" value="72" aria-label="Booth FOV" />
-          <button id="btn-fov-wide" class="fov-step-btn" type="button" title="ซูมออก / มุมกว้างขึ้น [+]">+ กว้าง</button>
-          <button id="btn-fov-reset" class="fov-val-btn" type="button" title="รีเซ็ตมุมกล้องมาตรฐาน (72°)">72°</button>
-          <button id="btn-comfort" class="fov-comfort-btn active" type="button" title="โหมดภาพนิ่ง ลดอาการเวียนหัว">ลดเวียนหัว ✓</button>
-        </div>
-
         <div id="monitor-hint" class="monitor-hint hidden" aria-hidden="true">
-          A / D สลับกล้อง • กดค้างที่จุดผิดปกติบนภาพเพื่อแจ้งเหตุ • N เปิด IR ส่องผีซ่อน
+          A / D สลับกล้อง • กดค้างที่จุดผิดปกติเพื่อแจ้งเหตุ • N เปิด IR ส่องผีซ่อน
         </div>
 
         <div class="hud-top-right">
@@ -49,17 +40,23 @@
           <button id="btn-compendium-hud" class="hud-lang-btn" type="button" title="เปิดแฟ้มคดีผีซอย 13 [C]">
             แฟ้มผี 0/27
           </button>
-          <button id="btn-settings-hud" class="hud-lang-btn" type="button" title="ตั้งค่าเสียงและมุมกล้อง [O]">
-            ตั้งค่า [O]
+          <button id="btn-corner-settings" class="corner-settings-btn" type="button" title="ตั้งค่าเสียง มุมกล้อง และระบบเกม [O]" aria-label="Settings">
+            <span class="gear-icon" aria-hidden="true">⚙</span>
+            <span id="lbl-corner-settings" class="gear-txt">ตั้งค่า</span>
           </button>
-          <button id="btn-lang" class="hud-lang-btn" type="button">EN</button>
         </div>
       </header>
 
       <div class="crt-screen-wrap">
         <canvas id="cctv-canvas" width="1280" height="720"></canvas>
 
-        <!-- RADIO & DOOR GHOST SUBTITLES -->
+        <!-- FULL-BLEED CINEMATIC HORROR JUMPSCARE VIDEO LAYER (Google Flow Veo) -->
+        <div id="jumpscare-video-layer" class="jumpscare-video-layer hidden" aria-hidden="true">
+          <video id="jumpscare-video" playsinline preload="auto"></video>
+          <div class="jumpscare-crt-vignette"></div>
+        </div>
+
+        <!-- RADIO & 360° SPATIAL GHOST SUBTITLES -->
         <div id="radio-toast" class="radio-toast hidden" role="status" aria-live="polite">
           <span id="radio-speaker" class="radio-speaker">วิทยุ ลุงสมหมาย</span>
           <span id="radio-text" class="radio-text"></span>
@@ -76,22 +73,17 @@
         <div id="feedback-flash" class="feedback-flash hidden" aria-live="polite"></div>
       </div>
 
-      <!-- SLIM BOTTOM HARDWARE BAR -->
+      <!-- SLIM BOTTOM HARDWARE BAR (No quick-teleport compass — manual WASD / Arrow Keys / Drag!) -->
       <div class="dvr-deck">
         <!-- Monitor Mode Camera Switcher -->
         <div class="cam-strip hidden" id="cam-strip" role="group" aria-label="Camera switcher"></div>
 
-        <!-- 360° Booth + Ceiling Quick-Look Compass -->
-        <div class="booth-compass" id="booth-compass" role="group" aria-label="Look around guard booth">
-          <button class="hw-btn compass-btn active" type="button" data-yaw="0" data-pitch="0" id="cmp-0">จอกล้อง</button>
-          <button class="hw-btn compass-btn" type="button" data-yaw="28" data-pitch="43" id="cmp-ceil">เงยเพดาน</button>
-          <button class="hw-btn compass-btn" type="button" data-yaw="82" data-pitch="0" id="cmp-90">หน้าต่าง</button>
-          <button class="hw-btn compass-btn" type="button" data-yaw="180" data-pitch="0" id="cmp-180">หิ้งพระ</button>
-          <button class="hw-btn compass-btn" type="button" data-yaw="224" data-pitch="6" id="cmp-224">กฎ รปภ.</button>
-          <button class="hw-btn compass-btn" type="button" data-yaw="278" data-pitch="0" id="cmp-270">ประตูป้อม</button>
+        <!-- Booth Mode Manual Movement Hint Strip -->
+        <div id="booth-manual-hint" class="booth-manual-hint">
+          <span id="lbl-manual-move">กดปุ่มลูกศร ◄ ▲ ▼ ► หรือ W A S D (หรือลากหน้าจอ) เพื่อหันมองรอบป้อม 360° ด้วยตัวเอง • E ส่องจอกล้อง/อ่านกฎ • หันไปหิ้งพระกด Space ค้างเพื่อสวดมนต์</span>
         </div>
 
-        <!-- Hardware Utility Buttons -->
+        <!-- Essential In-Shift Hardware Controls -->
         <div class="deck-utils">
           <button id="btn-ref" class="hw-btn hw-btn-ref hidden" type="button" title="Hold to compare 00:00 baseline snapshot [Tab]">
             <span class="hw-led" id="led-ref"></span>
@@ -101,38 +93,65 @@
             <span class="hw-led" id="led-ir"></span>
             <span id="lbl-ir">IR [N]</span>
           </button>
-          <button id="btn-chant" class="hw-btn hw-btn-pray" type="button" title="Turn to Buddha Altar & Hold to Pray [Space]">
-            <span id="lbl-chant-title">สวดมนต์</span>
+          <button id="btn-chant" class="hw-btn hw-btn-pray" type="button" title="Hold while facing the Buddha Altar (180°) to Pray [Space]">
+            <span id="lbl-chant-title">สวดมนต์ [Space]</span>
           </button>
           <button id="btn-rules" class="hw-btn" type="button" title="Read Wall Guard Rules [G]">
             <span id="lbl-rules">กฎ [G]</span>
-          </button>
-          <button id="btn-music" class="hw-btn" type="button" title="Music Flow Thai BGM Loader [F]">
-            <span class="hw-led" id="led-music"></span>
-            <span id="lbl-music">เพลง [F]</span>
-          </button>
-          <button id="btn-mute" class="hw-btn" type="button" title="Mute Audio [M]">
-            <span class="hw-led on" id="led-audio"></span>
-            <span id="lbl-mute">เสียง [M]</span>
-          </button>
-          <button id="btn-fullscreen" class="hw-btn" type="button" title="Toggle Fullscreen">
-            <span id="lbl-fullscreen">เต็มจอ</span>
           </button>
         </div>
       </div>
     </div>
   </main>
 
-  <!-- TITLE / BRIEFING OVERLAY -->
-  <div id="overlay-title" class="modal-backdrop">
+  <!-- ATMOSPHERIC DVR-04 BOOT & ASSET PRELOADER SCREEN (#overlay-loading) -->
+  <div id="overlay-loading" class="modal-backdrop loading-backdrop">
+    <div class="loading-card" role="status" aria-live="polite">
+      <div class="loading-header">
+        <span class="loading-kicker">SRISUK DORMITORY • SOI 13 SECURITY DVR-04 (BIOS v2.547)</span>
+        <h1 id="loading-title">กะดึก: กล้องผีซอย 13</h1>
+        <p id="loading-sub" class="loading-sub">กำลังเชื่อมต่อสัญญาณกล้องวงจรปิด 6 จุด และระบบเสียงรอบทิศทาง 360°...</p>
+      </div>
+
+      <div id="loading-channels" class="loading-channels">
+        <div class="load-ch" data-step="0"><span>CAM 01 • ทางเดินชั้น 3</span><em class="ch-state">SYNC...</em></div>
+        <div class="load-ch" data-step="1"><span>CAM 02 • ศาลพระภูมิ</span><em class="ch-state">SYNC...</em></div>
+        <div class="load-ch" data-step="2"><span>CAM 03 • โถงต้อนรับ</span><em class="ch-state">SYNC...</em></div>
+        <div class="load-ch" data-step="3"><span>CAM 04 • ห้องซักผ้า</span><em class="ch-state">SYNC...</em></div>
+        <div class="load-ch" data-step="4"><span>CAM 05 • ตู้นางรำ</span><em class="ch-state">SYNC...</em></div>
+        <div class="load-ch" data-step="5"><span>CAM 06 • ประตูป้อมยาม</span><em class="ch-state">SYNC...</em></div>
+      </div>
+
+      <div class="loading-bar-track">
+        <div id="loading-bar-fill" class="loading-bar-fill" style="width: 6%"></div>
+      </div>
+      <div class="loading-meta-row">
+        <span id="loading-detail">กำลังโหลดภาพถ่ายป้อมยาม 360° และวิดีโออาถรรพ์...</span>
+        <span id="loading-pct" class="loading-pct">6%</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- TITLE / MAIN MENU OVERLAY (#overlay-title) -->
+  <div id="overlay-title" class="modal-backdrop hidden">
     <div class="briefing-card">
+      <!-- Floating Corner Gear inside Title Card as well for instant discoverability -->
       <div class="briefing-top">
         <div>
           <h1 id="title-heading">กะดึก: กล้องผีซอย 13</h1>
-          <p id="title-sub" class="briefing-sub">ป้อม รปภ. หอพักศรีสุข • Public Demo v1.0 • แฟ้มคดีผี 27 อาถรรพ์ + โหมดกะนรก</p>
+          <p id="title-sub" class="briefing-sub">ป้อม รปภ. หอพักศรีสุข • Public Demo v1.1 • วิดีโอผีขยับสด + เสียงหลอน 360°</p>
         </div>
-        <button id="btn-lang-modal" class="lang-toggle" type="button">EN</button>
+        <div class="title-corner-actions">
+          <button id="btn-lang-modal" class="lang-toggle" type="button">EN</button>
+          <button id="btn-open-settings" class="corner-settings-btn" type="button" title="ตั้งค่าทั้งหมด [O]">
+            <span class="gear-icon" aria-hidden="true">⚙</span>
+            <span id="lbl-title-settings" class="gear-txt">ตั้งค่า</span>
+          </button>
+        </div>
       </div>
+
+      <!-- LAST SHIFT DEATH / BREACH BANNER (Shown when returning to Main Menu after losing!) -->
+      <div id="title-last-death" class="title-last-death hidden" role="alert"></div>
 
       <ul id="briefing-rules" class="briefing-rules"></ul>
 
@@ -152,11 +171,8 @@
         <button id="btn-open-compendium" class="cta-utility" type="button">
           แฟ้มคดีผีซอย 13 (0/27)
         </button>
-        <button id="btn-open-settings" class="cta-utility" type="button">
-          ตั้งค่าเสียง &amp; มุมกล้อง
-        </button>
-        <button id="btn-open-music-modal" class="cta-utility" type="button">
-          เพลงไทย / Music Flow
+        <button id="btn-watch-story" class="cta-utility" type="button">
+          ดูวิดีโอเปิดเรื่อง
         </button>
       </div>
 
@@ -166,7 +182,26 @@
       </div>
 
       <div id="title-foot" class="briefing-foot">
-        รองรับมือถือ &amp; PC • กดค้างชี้จุดผิดปกติ • N เปิดโหมด IR ส่องผีซ่อน • C แฟ้มคดีผี • O ตั้งค่าเสียง
+        กดปุ่มลูกศรหรือ WASD หันมองรอบป้อม 360° • ฟังเสียงเคาะประตู/เคาะกระจกรอบทิศ • กดมุมขวาบน ⚙ เพื่อตั้งค่า
+      </div>
+    </div>
+  </div>
+
+  <!-- CINEMATIC GOOGLE FLOW STORY VIDEO OVERLAY (#overlay-story-video) -->
+  <div id="overlay-story-video" class="modal-backdrop story-video-backdrop hidden">
+    <div class="story-video-shell">
+      <div class="story-video-frame">
+        <video id="story-video-el" src="assets/videos/story_intro.mp4" playsinline preload="metadata"></video>
+        <div class="story-video-scanlines"></div>
+        <div class="story-caption-box">
+          <span id="story-caption-kicker" class="story-caption-kicker">หอพักศรีสุข ซอย 13 • เวลา 23:55 น.</span>
+          <p id="story-caption-text" class="story-caption-text"></p>
+        </div>
+      </div>
+      <div class="story-video-controls">
+        <button id="btn-skip-story-video" class="cta-primary" type="button">
+          อ่านใบส่งมอบเวร / เข้าประจำป้อม [Space]
+        </button>
       </div>
     </div>
   </div>
@@ -243,13 +278,13 @@
     </div>
   </div>
 
-  <!-- 4-CHANNEL AUDIO & COMFORT SETTINGS MODAL (#overlay-settings) -->
+  <!-- UNIFIED CORNER SETTINGS MODAL (#overlay-settings — Audio, Booth Zoom, Language, Fullscreen, Music Flow) -->
   <div id="overlay-settings" class="modal-backdrop hidden">
     <div class="briefing-card settings-card" role="dialog" aria-labelledby="settings-title">
       <div class="briefing-top">
         <div>
-          <h2 id="settings-title">ตั้งค่าเสียง &amp; มุมมองป้อมยาม</h2>
-          <p id="settings-sub" class="briefing-sub">แยกปรับระดับเสียง 4 หมวด และปรับมุมกล้องลดอาการเวียนหัว (บันทึกอัตโนมัติ)</p>
+          <h2 id="settings-title">ตั้งค่าระบบ เสียง 360° &amp; มุมมองป้อมยาม</h2>
+          <p id="settings-sub" class="briefing-sub">รวมทุกการตั้งค่าไว้ในจุดเดียว (บันทึกอัตโนมัติ)</p>
         </div>
         <button id="btn-close-settings-top" class="lang-toggle" type="button">ปิด [Esc]</button>
       </div>
@@ -266,25 +301,29 @@
           <span id="val-vol-bgm" class="setting-val">80%</span>
         </div>
         <div class="setting-row">
-          <label id="lbl-vol-sfx" for="vol-sfx">เสียงผี &amp; เอฟเฟกต์ (Ghosts &amp; SFX)</label>
+          <label id="lbl-vol-sfx" for="vol-sfx">เสียงผี &amp; เอฟเฟกต์ 360° (SFX)</label>
           <input id="vol-sfx" type="range" min="0" max="100" step="1" value="90" />
           <span id="val-vol-sfx" class="setting-val">90%</span>
         </div>
         <div class="setting-row">
-          <label id="lbl-vol-radio" for="vol-radio">เสียงวิทยุลุงสมหมาย (Walkie-Talkie)</label>
+          <label id="lbl-vol-radio" for="vol-radio">เสียงวิทยุลุงสมหมาย (Radio)</label>
           <input id="vol-radio" type="range" min="0" max="100" step="1" value="95" />
           <span id="val-vol-radio" class="setting-val">95%</span>
         </div>
         <div class="setting-row">
-          <label id="lbl-settings-fov" for="settings-fov-slider">ซูมมุมกล้องป้อมยาม (Booth FOV)</label>
-          <input id="settings-fov-slider" type="range" min="50" max="105" step="1" value="72" />
-          <span id="val-settings-fov" class="setting-val">72°</span>
+          <label id="lbl-settings-fov" for="settings-fov-slider">ระยะซูมมุมกล้องป้อมยาม (ไม่ยืดภาพ)</label>
+          <input id="settings-fov-slider" type="range" min="108" max="152" step="1" value="132" />
+          <span id="val-settings-fov" class="setting-val">100%</span>
         </div>
       </div>
 
-      <div class="settings-toggles">
-        <button id="btn-settings-comfort" class="cta-utility active" type="button">โหมดลดเวียนหัว ✓</button>
-        <button id="btn-settings-music" class="cta-utility" type="button">โหลดเพลง Music Flow [F]</button>
+      <div class="settings-toggles settings-toggles-grid">
+        <button id="btn-mute" class="cta-utility active" type="button">เปิดเสียงอยู่ [M]</button>
+        <button id="btn-settings-comfort" class="cta-utility active" type="button">ลดเวียนหัว ✓</button>
+        <button id="btn-lang" class="cta-utility" type="button">ภาษา: ไทย / EN</button>
+        <button id="btn-fullscreen" class="cta-utility" type="button">เต็มจอ (Fullscreen)</button>
+        <button id="btn-settings-music" class="cta-utility" type="button">เพลงไทย Music Flow [F]</button>
+        <button id="btn-settings-reset-fov" class="cta-utility" type="button">รีเซ็ตมุมกล้อง 100%</button>
       </div>
 
       <button id="btn-close-settings" class="cta-primary settings-done-btn" type="button">
@@ -293,9 +332,9 @@
     </div>
   </div>
 
-  <!-- END SCREEN (VICTORY + UNCLE SOMMAI TWIST / JUMPSCARE GAME OVER) -->
+  <!-- VICTORY END SCREEN (06:00 AM ONLY — Losing plays Jumpscare Video & returns straight to Main Menu!) -->
   <div id="overlay-end" class="modal-backdrop hidden">
-    <div class="end-card" id="end-card">
+    <div class="end-card victory" id="end-card">
       <div id="end-badge" class="end-badge">รอดชีวิตจนเช้า</div>
       <h2 id="end-heading">06:00 น. — สิ้นสุดเวรยาม</h2>
       <p id="end-summary" class="end-summary"></p>
@@ -315,8 +354,8 @@
         <ul id="end-anomaly-list" class="end-anomaly-list"></ul>
       </div>
       <div class="mode-actions">
-        <button id="btn-replay-quick" class="cta-primary" type="button">เข้าเวรใหม่ (โหมดไว ~3 นาที)</button>
-        <button id="btn-replay-std" class="cta-secondary" type="button">เข้าเวรเต็มกะ (~6 นาที)</button>
+        <button id="btn-end-home" class="cta-primary" type="button">กลับสู่หน้าแรก</button>
+        <button id="btn-replay-quick" class="cta-secondary" type="button">เข้าเวรใหม่ (โหมดไว)</button>
         <button id="btn-replay-maniac" class="cta-maniac" type="button">ท้าโหมดกะนรก!</button>
         <button id="btn-end-compendium" class="cta-secondary" type="button">เปิดแฟ้มคดีผี</button>
       </div>
@@ -375,7 +414,7 @@
       </div>
 
       <div class="briefing-foot" id="music-modal-foot">
-        Tip: วางไฟล์จริงไว้ที่ static/assets/audio/ แล้วรัน python scripts/build_itch_zip.py เพื่อแพ็กขึ้น itch.io อัตโนมัติ (ดู Prompt ใน docs/MUSIC_FLOW_PROMPTS_TH.md)
+        Tip: วางไฟล์จริงไว้ที่ static/assets/audio/ แล้วรัน python scripts/build_itch_zip.py เพื่อแพ็กขึ้น itch.io อัตโนมัติ
       </div>
     </div>
   </div>

@@ -8,7 +8,8 @@
  *   - Boss Ranat Ek (ระนาดเอก) + Taphon (ตะโพน) panic ostinato synced to heartbeat
  *   - Plug-and-play Google Flow Music BGM slots (title, ambient, boss) + live file picker
  *   - Walkie-talkie radio voiceover playback with PTT squelch + auto BGM ducking
- *   - Visceral jumpscare shriek + metallic Thai gong impact
+ *   - Real-time 360° Spatial 3D Guard Booth SFX Engine (pinna lowpass head-shadow + stereo azimuth panner)
+ *   - DVR hardware POST boot tick + visceral jumpscare shriek + metallic Thai gong impact
  */
 
 export class HorrorAudio {
@@ -59,6 +60,7 @@ export class HorrorAudio {
     this.currentDeathEl = null;
     this.spotHoldNodes = null;
     this.listenerYaw = 0;
+    this.spatialHandles = new Set();
 
     this.probeCustomTracks();
   }
@@ -829,17 +831,497 @@ export class HorrorAudio {
     return { pan, gain: 0.96 * facingFactor };
   }
 
-  updateListenerYaw(yawDeg) {
-    this.listenerYaw = ((yawDeg % 360) + 360) % 360;
-    if (!this.currentDoorGhost || !this.ctx) return;
-    const { pan, gain } = this._computeDoorSpatial(this.listenerYaw);
+  _computeSpatial360(sourceYawDeg, listenerYaw = this.listenerYaw) {
+    const srcYaw = ((Number(sourceYawDeg) % 360) + 360) % 360;
+    const diff = ((srcYaw - listenerYaw + 540) % 360) - 180;
+    const rad = (diff * Math.PI) / 180;
+    const pan = Math.max(-0.92, Math.min(0.92, Math.sin(rad) * 0.92));
+    const frontFactor = (Math.cos(rad) + 1) * 0.5;
+    const frequency = 1050 + frontFactor * 3100;
+    const gain = 0.62 + 0.38 * frontFactor;
+    return { srcYaw, pan, frontFactor, frequency, gain };
+  }
+
+  _createSpatialNode(sourceYawDeg, durationSec = 1.0) {
+    if (!this.ctx || !this.master) return null;
     const now = this.ctx.currentTime;
-    if (this.currentDoorGhost.panner) {
-      this.currentDoorGhost.panner.pan.setTargetAtTime(pan, now, 0.05);
+    const dur = Math.max(0.05, Number(durationSec) || 1.0);
+    const { srcYaw, pan, frequency, gain } = this._computeSpatial360(sourceYawDeg, this.listenerYaw);
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.setValueAtTime(frequency, now);
+
+    const gainNode = this.ctx.createGain();
+    gainNode.gain.setValueAtTime(gain, now);
+
+    let panner = null;
+    if (typeof this.ctx.createStereoPanner === "function") {
+      panner = this.ctx.createStereoPanner();
+      panner.pan.setValueAtTime(pan, now);
+      filter.connect(panner);
+      panner.connect(gainNode);
+    } else {
+      filter.connect(gainNode);
     }
-    if (this.currentDoorGhost.gainNode) {
-      this.currentDoorGhost.gainNode.gain.setTargetAtTime(gain, now, 0.06);
+    gainNode.connect(this.sfxBus || this.master);
+
+    const handle = {
+      sourceYawDeg: srcYaw,
+      filter,
+      panner,
+      gainNode,
+      expiresAt: now + dur + 0.2,
+      timerId: null,
+    };
+    handle.timerId = setTimeout(() => {
+      this.spatialHandles.delete(handle);
+      try {
+        filter.disconnect();
+        if (panner) panner.disconnect();
+        gainNode.disconnect();
+      } catch {
+        // Ignore post-close disconnect
+      }
+    }, Math.ceil((dur + 0.25) * 1000));
+
+    this.spatialHandles.add(handle);
+    return filter;
+  }
+
+  updateListenerYaw(yawDeg) {
+    this.listenerYaw = ((Number(yawDeg) % 360) + 360) % 360;
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    if (this.currentDoorGhost) {
+      const { pan, gain } = this._computeDoorSpatial(this.listenerYaw);
+      if (this.currentDoorGhost.panner) {
+        this.currentDoorGhost.panner.pan.setTargetAtTime(pan, now, 0.05);
+      }
+      if (this.currentDoorGhost.gainNode) {
+        this.currentDoorGhost.gainNode.gain.setTargetAtTime(gain, now, 0.06);
+      }
     }
+
+    if (this.spatialHandles && this.spatialHandles.size > 0) {
+      for (const handle of this.spatialHandles) {
+        if (now >= handle.expiresAt) {
+          if (handle.timerId) clearTimeout(handle.timerId);
+          this.spatialHandles.delete(handle);
+          continue;
+        }
+        const { pan, frequency, gain } = this._computeSpatial360(handle.sourceYawDeg, this.listenerYaw);
+        if (handle.panner) {
+          handle.panner.pan.setTargetAtTime(pan, now, 0.04);
+        }
+        if (handle.filter) {
+          handle.filter.frequency.setTargetAtTime(frequency, now, 0.04);
+        }
+        if (handle.gainNode) {
+          handle.gainNode.gain.setTargetAtTime(gain, now, 0.04);
+        }
+      }
+    }
+  }
+
+  playSpatialWindowTap(sourceYaw = 82) {
+    if (!this.ctx || !this.master || this.muted) return;
+    const spatialIn = this._createSpatialNode(sourceYaw, 0.9);
+    if (!spatialIn) return;
+    const now = this.ctx.currentTime;
+    const velocities = [0.92, 1.0, 0.85];
+
+    [0, 0.19, 0.52].forEach((off, idx) => {
+      const t0 = now + off;
+      const vel = velocities[idx];
+
+      // Primary crisp high-Q glass modal ping (1780 Hz sine, fast 0.07s decay)
+      const mode1 = this.ctx.createOscillator();
+      const g1 = this.ctx.createGain();
+      mode1.type = "sine";
+      mode1.frequency.setValueAtTime(1780, t0);
+      mode1.frequency.exponentialRampToValueAtTime(1735, t0 + 0.07);
+      g1.gain.setValueAtTime(0.0001, t0);
+      g1.gain.exponentialRampToValueAtTime(0.135 * vel, t0 + 0.002);
+      g1.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.07);
+      mode1.connect(g1);
+      g1.connect(spatialIn);
+      mode1.start(t0);
+      mode1.stop(t0 + 0.075);
+
+      // Upper glass modal ping (2890 Hz triangle, fast 0.068s decay)
+      const mode2 = this.ctx.createOscillator();
+      const g2 = this.ctx.createGain();
+      mode2.type = "triangle";
+      mode2.frequency.setValueAtTime(2890, t0);
+      mode2.frequency.exponentialRampToValueAtTime(2830, t0 + 0.068);
+      g2.gain.setValueAtTime(0.0001, t0);
+      g2.gain.exponentialRampToValueAtTime(0.078 * vel, t0 + 0.0018);
+      g2.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.068);
+      mode2.connect(g2);
+      g2.connect(spatialIn);
+      mode2.start(t0);
+      mode2.stop(t0 + 0.074);
+
+      // Knuckle-on-pane low glass flexure thump
+      const paneBody = this.ctx.createOscillator();
+      const gb = this.ctx.createGain();
+      paneBody.type = "sine";
+      paneBody.frequency.setValueAtTime(295, t0);
+      paneBody.frequency.exponentialRampToValueAtTime(170, t0 + 0.042);
+      gb.gain.setValueAtTime(0.0001, t0);
+      gb.gain.exponentialRampToValueAtTime(0.085 * vel, t0 + 0.002);
+      gb.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.045);
+      paneBody.connect(gb);
+      gb.connect(spatialIn);
+      paneBody.start(t0);
+      paneBody.stop(t0 + 0.05);
+
+      // Short highpass noise tap click at 2400 Hz
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.setValueAtTime(2400, t0);
+        hp.Q.value = 1.7;
+        const gn = this.ctx.createGain();
+        gn.gain.setValueAtTime(0.0001, t0);
+        gn.gain.exponentialRampToValueAtTime(0.15 * vel, t0 + 0.0015);
+        gn.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.024);
+        src.connect(hp);
+        hp.connect(gn);
+        gn.connect(spatialIn);
+        src.start(t0, Math.random() * 1.4, 0.03);
+      }
+
+      // Subtle sympathetic glass pane shimmer in aluminum frame
+      const shimmer = this.ctx.createOscillator();
+      const gs = this.ctx.createGain();
+      shimmer.type = "sine";
+      shimmer.frequency.setValueAtTime(3560 + idx * 24, t0);
+      gs.gain.setValueAtTime(0.0001, t0);
+      gs.gain.exponentialRampToValueAtTime(0.018 * vel, t0 + 0.006);
+      gs.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.22);
+      shimmer.connect(gs);
+      gs.connect(spatialIn);
+      shimmer.start(t0);
+      shimmer.stop(t0 + 0.23);
+    });
+  }
+
+  playSpatialDoorKnock(sourceYaw = 278) {
+    if (!this.ctx || !this.master || this.muted) return;
+    const spatialIn = this._createSpatialNode(sourceYaw, 1.1);
+    if (!spatialIn) return;
+    const now = this.ctx.currentTime;
+    const velocities = [0.92, 1.0, 1.08];
+
+    // Heavy 3-knock on hollow metal-framed guardhouse door
+    [0, 0.23, 0.48].forEach((off, idx) => {
+      const t0 = now + off;
+      const vel = velocities[idx];
+
+      // Low hollow door thud (128 -> 44 Hz)
+      const thud = this.ctx.createOscillator();
+      const gt = this.ctx.createGain();
+      thud.type = "sine";
+      thud.frequency.setValueAtTime(128, t0);
+      thud.frequency.exponentialRampToValueAtTime(44, t0 + 0.115);
+      gt.gain.setValueAtTime(0.0001, t0);
+      gt.gain.exponentialRampToValueAtTime(0.28 * vel, t0 + 0.0025);
+      gt.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.145);
+      thud.connect(gt);
+      gt.connect(spatialIn);
+      thud.start(t0);
+      thud.stop(t0 + 0.155);
+
+      // 420 Hz wood/metal panel body knock
+      const body = this.ctx.createOscillator();
+      const bp = this.ctx.createBiquadFilter();
+      const gb = this.ctx.createGain();
+      body.type = "triangle";
+      body.frequency.setValueAtTime(420, t0);
+      body.frequency.exponentialRampToValueAtTime(275, t0 + 0.07);
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(420, t0);
+      bp.Q.value = 3.0;
+      gb.gain.setValueAtTime(0.0001, t0);
+      gb.gain.exponentialRampToValueAtTime(0.18 * vel, t0 + 0.002);
+      gb.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.08);
+      body.connect(bp);
+      bp.connect(gb);
+      gb.connect(spatialIn);
+      body.start(t0);
+      body.stop(t0 + 0.088);
+
+      // Fist impact transient
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const nbp = this.ctx.createBiquadFilter();
+        nbp.type = "bandpass";
+        nbp.frequency.setValueAtTime(760, t0);
+        nbp.Q.value = 1.9;
+        const gn = this.ctx.createGain();
+        gn.gain.setValueAtTime(0.0001, t0);
+        gn.gain.exponentialRampToValueAtTime(0.12 * vel, t0 + 0.002);
+        gn.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.038);
+        src.connect(nbp);
+        nbp.connect(gn);
+        gn.connect(spatialIn);
+        src.start(t0, Math.random() * 1.3, 0.045);
+      }
+    });
+
+    // Two quick 1650 Hz metallic doorknob latch rattle clicks starting at 0.62s
+    [0.62, 0.695].forEach((off, idx) => {
+      const t0 = now + off;
+      const amp = idx === 0 ? 0.074 : 0.056;
+
+      const latch = this.ctx.createOscillator();
+      const latchOver = this.ctx.createOscillator();
+      const overGain = this.ctx.createGain();
+      const cg = this.ctx.createGain();
+
+      latch.type = "triangle";
+      latch.frequency.setValueAtTime(1650, t0);
+      latchOver.type = "sine";
+      latchOver.frequency.setValueAtTime(2540, t0);
+      overGain.gain.value = 0.45;
+
+      cg.gain.setValueAtTime(0.0001, t0);
+      cg.gain.exponentialRampToValueAtTime(amp, t0 + 0.0015);
+      cg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.042);
+
+      latch.connect(cg);
+      latchOver.connect(overGain);
+      overGain.connect(cg);
+      cg.connect(spatialIn);
+
+      latch.start(t0);
+      latchOver.start(t0);
+      latch.stop(t0 + 0.048);
+      latchOver.stop(t0 + 0.048);
+
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = "highpass";
+        hp.frequency.setValueAtTime(2200, t0);
+        const gn = this.ctx.createGain();
+        gn.gain.setValueAtTime(0.0001, t0);
+        gn.gain.exponentialRampToValueAtTime(amp * 0.72, t0 + 0.0012);
+        gn.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.02);
+        src.connect(hp);
+        hp.connect(gn);
+        gn.connect(spatialIn);
+        src.start(t0, Math.random() * 1.4, 0.025);
+      }
+    });
+  }
+
+  playSpatialWhisper(sourceYaw = 195) {
+    if (!this.ctx || !this.master || this.muted) return;
+    const spatialIn = this._createSpatialNode(sourceYaw, 1.5);
+    if (!spatialIn) return;
+    const now = this.ctx.currentTime;
+
+    // Dual moving vocal-formant bandpass-filtered whisper syllables (1.35s total, 1450 -> 2350 -> 1720 Hz, Q = 4.8)
+    const syllables = [
+      { off: 0.0, dur: 0.34, f2a: 1450, f2b: 2050, f1a: 640, f1b: 830, amp: 0.095 },
+      { off: 0.38, dur: 0.36, f2a: 1760, f2b: 2350, f1a: 740, f1b: 960, amp: 0.115 },
+      { off: 0.78, dur: 0.57, f2a: 2350, f2b: 1720, f1a: 880, f1b: 660, amp: 0.105 },
+    ];
+
+    if (this.noiseBuffer) {
+      syllables.forEach((syl) => {
+        const t0 = now + syl.off;
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+
+        // Upper sibilant palatal formant (F2, Q = 4.8)
+        const bp2 = this.ctx.createBiquadFilter();
+        bp2.type = "bandpass";
+        bp2.Q.value = 4.8;
+        bp2.frequency.setValueAtTime(syl.f2a, t0);
+        bp2.frequency.exponentialRampToValueAtTime(syl.f2b, t0 + syl.dur);
+
+        // Lower throat cavity formant (F1, Q = 4.8)
+        const bp1 = this.ctx.createBiquadFilter();
+        bp1.type = "bandpass";
+        bp1.Q.value = 4.8;
+        bp1.frequency.setValueAtTime(syl.f1a, t0);
+        bp1.frequency.exponentialRampToValueAtTime(syl.f1b, t0 + syl.dur);
+        const f1Mix = this.ctx.createGain();
+        f1Mix.gain.value = 0.65;
+
+        const env = this.ctx.createGain();
+        env.gain.setValueAtTime(0.0001, t0);
+        env.gain.exponentialRampToValueAtTime(syl.amp, t0 + 0.045);
+        env.gain.setValueAtTime(syl.amp * 0.84, t0 + syl.dur * 0.62);
+        env.gain.exponentialRampToValueAtTime(0.0001, t0 + syl.dur);
+
+        src.connect(bp2);
+        bp2.connect(env);
+        src.connect(bp1);
+        bp1.connect(f1Mix);
+        f1Mix.connect(env);
+        env.connect(spatialIn);
+
+        src.start(t0, Math.random() * 1.1, syl.dur + 0.03);
+      });
+    }
+
+    // Faint eerie breathy vocal sub-undertone (1.35s)
+    const sub = this.ctx.createOscillator();
+    const lfo = this.ctx.createOscillator();
+    const lfoG = this.ctx.createGain();
+    const lp = this.ctx.createBiquadFilter();
+    const sg = this.ctx.createGain();
+
+    sub.type = "triangle";
+    sub.frequency.setValueAtTime(134, now);
+    sub.frequency.exponentialRampToValueAtTime(112, now + 1.35);
+
+    lfo.type = "sine";
+    lfo.frequency.value = 5.6;
+    lfoG.gain.value = 4.2;
+    lfo.connect(lfoG);
+    lfoG.connect(sub.frequency);
+
+    lp.type = "lowpass";
+    lp.frequency.value = 310;
+
+    sg.gain.setValueAtTime(0.0001, now);
+    sg.gain.exponentialRampToValueAtTime(0.028, now + 0.18);
+    sg.gain.setValueAtTime(0.024, now + 0.98);
+    sg.gain.exponentialRampToValueAtTime(0.0001, now + 1.35);
+
+    sub.connect(lp);
+    lp.connect(sg);
+    sg.connect(spatialIn);
+
+    sub.start(now);
+    lfo.start(now);
+    sub.stop(now + 1.38);
+    lfo.stop(now + 1.38);
+  }
+
+  playSpatialCeilingSteps(sourceYaw = 25) {
+    if (!this.ctx || !this.master || this.muted) return;
+    const spatialIn = this._createSpatialNode(sourceYaw, 1.3);
+    if (!spatialIn) return;
+    const now = this.ctx.currentTime;
+    const weights = [0.95, 1.05, 0.98];
+
+    [0, 0.46, 0.92].forEach((off, idx) => {
+      const t0 = now + off;
+      const w = weights[idx];
+
+      // Overhead ceiling board weight thump
+      const thump = this.ctx.createOscillator();
+      const gt = this.ctx.createGain();
+      thump.type = "sine";
+      thump.frequency.setValueAtTime(98, t0);
+      thump.frequency.exponentialRampToValueAtTime(45, t0 + 0.095);
+      gt.gain.setValueAtTime(0.0001, t0);
+      gt.gain.exponentialRampToValueAtTime(0.18 * w, t0 + 0.003);
+      gt.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.11);
+      thump.connect(gt);
+      gt.connect(spatialIn);
+      thump.start(t0);
+      thump.stop(t0 + 0.12);
+
+      // Damp wet barefoot slap on wooden ceiling plank
+      if (this.noiseBuffer) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuffer;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime(1420, t0);
+        bp.frequency.exponentialRampToValueAtTime(740, t0 + 0.052);
+        bp.Q.value = 2.1;
+        const gs = this.ctx.createGain();
+        gs.gain.setValueAtTime(0.0001, t0);
+        gs.gain.exponentialRampToValueAtTime(0.115 * w, t0 + 0.0025);
+        gs.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.055);
+        src.connect(bp);
+        bp.connect(gs);
+        gs.connect(spatialIn);
+        src.start(t0, Math.random() * 1.3, 0.062);
+      }
+
+      // Wood creak FM stick-slip groan (210 -> 145 Hz)
+      const creakStart = t0 + 0.035;
+      const creakEnd = t0 + 0.32;
+      const carrier = this.ctx.createOscillator();
+      const mod = this.ctx.createOscillator();
+      const modGain = this.ctx.createGain();
+      const woodRes = this.ctx.createBiquadFilter();
+      const gc = this.ctx.createGain();
+
+      carrier.type = "sawtooth";
+      carrier.frequency.setValueAtTime(210 - idx * 4, creakStart);
+      carrier.frequency.exponentialRampToValueAtTime(145 - idx * 3, creakEnd);
+
+      mod.type = "sine";
+      mod.frequency.setValueAtTime(28, creakStart);
+      mod.frequency.exponentialRampToValueAtTime(13, creakEnd);
+      modGain.gain.setValueAtTime(44, creakStart);
+      mod.connect(modGain);
+      modGain.connect(carrier.frequency);
+
+      woodRes.type = "bandpass";
+      woodRes.frequency.setValueAtTime(490, creakStart);
+      woodRes.Q.value = 2.9;
+
+      gc.gain.setValueAtTime(0.0001, creakStart);
+      gc.gain.exponentialRampToValueAtTime(0.072 * w, t0 + 0.09);
+      gc.gain.exponentialRampToValueAtTime(0.0001, creakEnd);
+
+      carrier.connect(woodRes);
+      woodRes.connect(gc);
+      gc.connect(spatialIn);
+
+      carrier.start(creakStart);
+      mod.start(creakStart);
+      carrier.stop(creakEnd + 0.015);
+      mod.stop(creakEnd + 0.015);
+    });
+  }
+
+  playBootTick(accent = false) {
+    if (!this.unlocked || this.muted || !this.ctx || !this.master) return;
+    const outBus = this.sfxBus || this.master;
+    const now = this.ctx.currentTime;
+    const freq = accent ? 1320 : 880;
+
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.045, now + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+    g.connect(outBus);
+
+    const oscSine = this.ctx.createOscillator();
+    oscSine.type = "sine";
+    oscSine.frequency.setValueAtTime(freq, now);
+    oscSine.connect(g);
+
+    const oscSq = this.ctx.createOscillator();
+    const sqMix = this.ctx.createGain();
+    oscSq.type = "square";
+    oscSq.frequency.setValueAtTime(freq, now);
+    sqMix.gain.value = 0.28;
+    oscSq.connect(sqMix);
+    sqMix.connect(g);
+
+    oscSine.start(now);
+    oscSq.start(now);
+    oscSine.stop(now + 0.04);
+    oscSq.stop(now + 0.04);
   }
 
   playDoorGhostVoice(variantIdx = 0, listenerYaw = 0, onEnded = null) {
@@ -1337,6 +1819,19 @@ export class HorrorAudio {
     });
     for (const slot of ["title", "ambient", "boss"]) {
       this.clearCustomTrack(slot);
+    }
+    if (this.spatialHandles) {
+      for (const handle of this.spatialHandles) {
+        if (handle.timerId) clearTimeout(handle.timerId);
+        try {
+          if (handle.filter) handle.filter.disconnect();
+          if (handle.panner) handle.panner.disconnect();
+          if (handle.gainNode) handle.gainNode.disconnect();
+        } catch {
+          // Ignore post-close disconnect
+        }
+      }
+      this.spatialHandles.clear();
     }
     if (this.currentRadioEl) this.currentRadioEl.pause();
     if (this.currentDoorGhost && this.currentDoorGhost.el) this.currentDoorGhost.el.pause();

@@ -16,7 +16,7 @@ STATIC_DIR = PROJECT_ROOT / "static"
 AUDIO_DIR = STATIC_DIR / "assets" / "audio"
 TRACKS_JSON = AUDIO_DIR / "tracks.json"
 DIST_DIR = PROJECT_ROOT / "dist"
-ZIP_NAME = "night_watch_soi13_itch_v1.0.zip"
+ZIP_NAME = "night_watch_soi13_itch_v1.1.zip"
 
 
 def sync_tracks_manifest() -> Path:
@@ -60,7 +60,7 @@ def sync_tracks_manifest() -> Path:
             death_map[gender] = f"assets/audio/{cand.name}"
 
     payload = {
-        "version": "1.0",
+        "version": "1.1",
         "bgm": bgm_slots,
         "radio": radio_map,
         "prayer": prayer_path,

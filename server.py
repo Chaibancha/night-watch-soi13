@@ -24,7 +24,7 @@ def build_health_payload(port: int = DEFAULT_PORT, status: str = "healthy") -> D
     return {
         "schema_version": "1.0",
         "project_id": "11_night_watch_soi13",
-        "name": "Night Watch: Soi 13 (Thai CCTV Horror Demo v1.0)",
+        "name": "Night Watch: Soi 13 (Thai CCTV Horror Demo v1.1)",
         "status": status,
         "url": f"http://127.0.0.1:{port}",
         "port": port,
@@ -52,6 +52,7 @@ class NightWatchHandler(SimpleHTTPRequestHandler):
         ".html": "text/html; charset=utf-8",
         ".json": "application/json; charset=utf-8",
         ".svg": "image/svg+xml",
+        ".mp4": "video/mp4",
     }
 
     def __init__(self, *args: Any, server_port: int = DEFAULT_PORT, **kwargs: Any) -> None:
