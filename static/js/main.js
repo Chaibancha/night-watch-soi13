@@ -17,7 +17,7 @@ const MAX_ACTIVE_THREATS = 4;
 const SPOT_HOLD_SEC = 1.45;
 const BOSS_BREACH_SEC = 20;
 const BINDER_BATTERY_MAX_SEC = 12;
-const JUMPSCARE_VIDEO_MAX_SEC = 5.2;
+const JUMPSCARE_VIDEO_MAX_SEC = 6.2;
 const CRISIS_DURATION_SEC = 7.2;
 const PRAYER_CHANNEL_SEC = 3.2;
 const MONITOR_ZOOM_SEC = 0.27;
@@ -115,7 +115,7 @@ const DEATH_VIDEOS = {
 const I18N = {
   th: {
     brandTitle: "กะดึก: กล้องผีซอย 13",
-    titleSub: "ป้อม รปภ. หอพักศรีสุข • Public Demo v1.1 • วิดีโอผีขยับสด + เสียงหลอน 360°",
+    titleSub: "ป้อม รปภ. หอพักศรีสุข • Public Demo v1.2 • วิดีโอผีตรงฉากต้นกะครบ 6 กล้อง + เสียง 360°",
     loadingSub: "กำลังซิงก์สัญญาณกล้องวงจรปิด 6 จุด วิดีโออาถรรพ์ และระบบเสียงรอบทิศ 360°...",
     loadingDetail: (loaded, total) => `กำลังโหลดข้อมูลป้อมยามและฟุตเทจ (${loaded}/${total})...`,
     loadingReady: "ระบบ DVR-04 พร้อมเข้าเวร!",
@@ -252,7 +252,7 @@ const I18N = {
   },
   en: {
     brandTitle: "Night Watch: Soi 13",
-    titleSub: "Srisuk Dorm Booth • Public Demo v1.1 • Live Video Ghosts & 360° Spatial SFX",
+    titleSub: "Srisuk Dorm Booth • Public Demo v1.2 • Exact Baseline-Matched Video Ghosts (All 6 Cams)",
     loadingSub: "Syncing 6 CCTV channels, horror video feeds, and 360° spatial audio...",
     loadingDetail: (loaded, total) => `Loading guard booth panoramas & surveillance feeds (${loaded}/${total})...`,
     loadingReady: "DVR-04 Ready for Night Shift!",
@@ -1625,21 +1625,20 @@ function startJumpscareVideoLayer(gender) {
   if (!layer || !vid) return;
   const src = gender === "male" ? DEATH_VIDEOS.male : DEATH_VIDEOS.female;
   if (!vid.src.endsWith(src)) vid.src = src;
-  const seekAndPlay = () => {
-    try {
-      if (vid.duration > 2.5) vid.currentTime = 1.15;
-    } catch {
-      // Ignore seek before metadata
-    }
-    vid.playbackRate = 1.32;
-    vid.play().catch(() => {});
-  };
   vid.muted = audio.muted;
   const vols = audio.getVolumes();
   vid.volume = Math.min(1, Math.max(0, 0.96 * (vols.master ?? 0.85) * (vols.sfx ?? 0.9)));
   layer.classList.remove("hidden");
-  if (vid.readyState >= 1) seekAndPlay();
-  else vid.addEventListener("loadedmetadata", seekAndPlay, { once: true });
+  vid.playbackRate = 1.18;
+  vid.play()
+    .then(() => {
+      try {
+        if (vid.duration > 2.5 && vid.currentTime < 0.8) vid.currentTime = 1.05;
+      } catch {
+        // Ignore seek race
+      }
+    })
+    .catch(() => {});
 }
 
 function stopJumpscareVideoLayer() {
@@ -2193,6 +2192,7 @@ function tick(nowMs) {
       irOnly: Boolean(anomHere && anomHere.irOnly),
       audioCue: anomHere && anomHere.audioCue ? anomHere.audioCue : null,
       viewDurationSec: state.cameraViewSec,
+      anomalyAgeSec: activeHere ? Math.max(0, state.elapsedSec - activeHere.spawnedAtSec) : 0,
       residualFlash: state.residualFlash,
       staticBurst: state.staticBurst,
       rgbClearBurst: state.rgbClearBurst,
@@ -2762,7 +2762,7 @@ if (preview === "booth") {
     const anom = ANOMALY_BY_ID[previewAnom];
     state.activeByCam[anom.cameraId] = {
       anomalyId: anom.id,
-      spawnedAtSec: state.elapsedSec,
+      spawnedAtSec: Math.max(0, state.elapsedSec - 3.6),
       bossRemaining: anom.isBoss ? 14.5 : 0,
     };
     state.currentCamId = anom.cameraId;

@@ -135,7 +135,7 @@ class TestNightWatchPrototype(unittest.TestCase):
 
         zip_path = build_itch_zip.build_zip()
         self.assertTrue(zip_path.exists())
-        self.assertEqual(zip_path.name, "night_watch_soi13_itch_v1.1.zip")
+        self.assertEqual(zip_path.name, "night_watch_soi13_itch_v1.2.zip")
         tracks = json.loads((audio_dir / "tracks.json").read_text(encoding="utf-8"))
         self.assertEqual(tracks["bgm"]["title"], "assets/audio/bgm_title.mp3")
         self.assertEqual(tracks["bgm"]["ambient"], "assets/audio/bgm_ambient_thai.mp3")
@@ -180,6 +180,8 @@ class TestNightWatchPrototype(unittest.TestCase):
                 "assets/videos/anom_corridor_walk.mp4",
                 "assets/videos/anom_lobby_intruder.mp4",
                 "assets/videos/anom_courtyard_pret.mp4",
+                "assets/videos/anom_laundry_ghost.mp4",
+                "assets/videos/anom_stairs_door.mp4",
             ):
                 self.assertIn(req, names, f"ZIP missing {req}")
 

@@ -1,11 +1,12 @@
-# กะดึก: กล้องผีซอย 13 (NIGHT WATCH: SOI 13 — Public Demo v1.1)
+# กะดึก: กล้องผีซอย 13 (NIGHT WATCH: SOI 13 — Public Demo v1.2)
 
 Playable HTML5 **Steam-Ready Vertical Slice** of a Thai **360° Guard Booth & Full-Screen Theater CRT** CCTV anomaly-spotting horror game (PC & Mobile touch ready).
 
 🌐 **Play Live in Browser (GitHub Pages):** https://chaibancha.github.io/night-watch-soi13/
 
-## What's New in Public Demo v1.1
-- **Google Flow Veo 3.1 Cinematic Videos (`$0` API Cost):**
+## What's New in Public Demo v1.2
+- **Exact Baseline-Matched Google Flow Veo 3.1 Videos Across ALL 6 Cameras & Guard Booth (`$0` API Cost):**
+  - Every live CCTV video feed (`CAM 01` – `CAM 06`) and both Guard Booth Jumpscare videos (`death_female.mp4` & `death_male.mp4`) were generated using the **exact `00:00` baseline camera photos & 1:1 guard booth views as Start Frames (`Frames to Video`)** — 100% pixel-identical rooms where doors/cabinets swing open and ghosts dance or walk inside the exact room!
   - **Cinematic Story Intro Video (`story_intro.mp4`):** Walking through midnight monsoon rain in Soi 13 into Srisuk Dormitory's guard booth.
   - **Full-Motion Horror Jumpscare Loss Videos (`death_female.mp4` & `death_male.mp4`):** Terrifying crowned Nang Ram shattering the CRT monitor glass, or demon bursting through the frosted security door — followed by returning cleanly to the Main Menu (`หน้าแรก`).
   - **4 Live-Motion CCTV Ghost Video Feeds:** Watch the **Nang Ram ghost actively dancing** in `CAM 05`, a **soaked long-haired spirit limping down the corridor** in `CAM 01`, a **wet-raincoat intruder walking across the lobby** in `CAM 03`, and a **towering figure stalking behind the Spirit Shrine in heavy rain** in `CAM 02` — plus live ambient motion across all 6 cameras!
@@ -28,4 +29,4 @@ python server.py
 python scripts/build_itch_zip.py
 python -m unittest discover -s tests -v
 ```
-Output package: `dist/night_watch_soi13_itch_v1.1.zip`
+Output package: `dist/night_watch_soi13_itch_v1.2.zip`

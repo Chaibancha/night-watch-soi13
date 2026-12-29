@@ -82,21 +82,32 @@ export class CCTVRenderer {
       const vid = document.createElement("video");
       vid.src = src;
       vid.muted = true;
-      vid.loop = true;
+      vid.loop = false;
       vid.playsInline = true;
       vid.preload = "metadata";
+      // After emerging from the exact 00:00 baseline start frame on first pass, loop the active emerged phase (1.75s..end)!
+      vid.addEventListener("ended", () => {
+        try {
+          vid.currentTime = Math.min(1.75, Math.max(0, (vid.duration || 8) * 0.22));
+          vid.play().catch(() => {});
+        } catch {
+          // Ignore seek race
+        }
+      });
       vid.addEventListener("loadedmetadata", done, { once: true });
       vid.addEventListener("loadeddata", done, { once: true });
       vid.addEventListener("error", done, { once: true });
       this.anomalyVideos[anomId] = vid;
     };
 
-    // Pre-register the 4 Google Flow live-motion CCTV horror video feeds
+    // Pre-register all 6 baseline-matched Google Flow live-motion CCTV horror video feeds (CAM 01..CAM 06!)
     const liveVideoMap = {
       c1_wet_footprints: "assets/videos/anom_corridor_walk.mp4",
       c2_pret_boss: "assets/videos/anom_courtyard_pret.mp4",
       c3_raincoat_man: "assets/videos/anom_lobby_intruder.mp4",
+      c4_washer_face: "assets/videos/anom_laundry_ghost.mp4",
       c5_nangram_boss: "assets/videos/anom_nangram_dance.mp4",
+      c6_door_hands_boss: "assets/videos/anom_stairs_door.mp4",
     };
     Object.entries(liveVideoMap).forEach(([aid, vsrc]) => loadVideoLoop(aid, vsrc));
 
@@ -158,6 +169,7 @@ export class CCTVRenderer {
       irOnly = false,
       audioCue = null,
       viewDurationSec = 0,
+      anomalyAgeSec = 0,
       residualFlash = null,
       staticBurst,
       rgbClearBurst = 0,
@@ -198,7 +210,20 @@ export class CCTVRenderer {
       if (desiredVidId && this.anomalyVideos[desiredVidId]) {
         const vEl = this.anomalyVideos[desiredVidId];
         if (vEl.preload !== "auto") vEl.preload = "auto";
-        vEl.play().catch(() => {});
+        const targetAge = anomalyAgeSec;
+        vEl.play()
+          .then(() => {
+            try {
+              const dur = vEl.duration || 8;
+              if (targetAge >= 1.2 && dur > 2.6 && vEl.currentTime < 1.0) {
+                const loopSpan = Math.max(1.0, dur - 2.0);
+                vEl.currentTime = 1.75 + ((targetAge - 1.2) % loopSpan);
+              }
+            } catch {
+              // Ignore seek race
+            }
+          })
+          .catch(() => {});
       }
     } else if (desiredVidId && this.anomalyVideos[desiredVidId]?.paused) {
       this.anomalyVideos[desiredVidId].play().catch(() => {});
@@ -510,7 +535,8 @@ export class CCTVRenderer {
   }
 
   _drawPhotoFrame(ctx, img, anomalyId, isBoss, t, referenceView, isLiveVideo = false) {
-    let scale = isLiveVideo ? 1.02 : 1.012;
+    // Identical 1.012 base scale between 00:00 reference photo and live start-frame-matched video -> 0.0px shift on [Tab]!
+    let scale = 1.012;
     let dx = 0;
     let dy = 0;
 
