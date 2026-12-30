@@ -115,7 +115,26 @@ const DEATH_VIDEOS = {
 const I18N = {
   th: {
     brandTitle: "กะดึก: กล้องผีซอย 13",
-    titleSub: "ป้อม รปภ. หอพักศรีสุข • Public Demo v1.2 • วิดีโอผีตรงฉากต้นกะครบ 6 กล้อง + เสียง 360°",
+    titleSub: "NIGHT WATCH: SOI 13 — วิดีโอผีตรงฉากต้นกะครบ 6 กล้อง & เสียงหลอน 360°",
+    homeLocStamp: "หอพักศรีสุข ซอย 13 • ระบบรักษาความปลอดภัยกะดึก พ.ศ. 2547",
+    homeKicker: "แฟ้มเวรยาม 00:00 – 06:00 น. • PUBLIC DEMO v1.3",
+    navPlayTitle: "เข้าประจำป้อม (เริ่มเกม)",
+    navPlaySub: "เลือกรูปแบบกะดึก โหมดไว เต็มกะ หรือโหมดกะนรก",
+    navCompSub: "สมุดสะสมภาพหลักฐาน CCTV และตำนานอาถรรพ์หอพัก",
+    navStorySub: "ชมฉากเดินลุยฝนซอย 13 ก่อนมารับช่วงต่อป้อมยาม",
+    navHowtoTitle: "กฎเหล็ก รปภ. & วิธีเล่น",
+    navHowtoSub: "อ่านใบประกาศข้อห้ามตอนตีสามและปุ่มบังคับ",
+    navSettingsTitle: "ตั้งค่าระบบ & เสียง 360°",
+    navSettingsSub: "มิกเซอร์เสียง 4 หมวด ซูมมุมมองป้อมยาม และเพลงไทย",
+    backHomeBtn: "← หน้าหลัก",
+    selectModeHeading: "เลือกรูปแบบกะเข้าเวร",
+    homeDvrTitle: "DVR-04 • สัญญาณสดจากหอพักศรีสุข",
+    homeDvrHint: "CH 01 • CH 02 • CH 05 • CH 06 — แตะจอเพื่อเช็กคลื่นสัญญาณ",
+    quitToHomeBtn: "ออกเวร — กลับสู่หน้าหลัก",
+    careerChipsHtml: (wins, maniacWins, unl, tot) =>
+      `<span class="career-chip">รอดชีวิตสะสม <strong>${wins}</strong> คืน</span>` +
+      `<span class="career-chip">พิชิตกะนรก <strong>${maniacWins}</strong></span>` +
+      `<span class="career-chip">แฟ้มคดีผี <strong>${unl}/${tot}</strong></span>`,
     loadingSub: "กำลังซิงก์สัญญาณกล้องวงจรปิด 6 จุด วิดีโออาถรรพ์ และระบบเสียงรอบทิศ 360°...",
     loadingDetail: (loaded, total) => `กำลังโหลดข้อมูลป้อมยามและฟุตเทจ (${loaded}/${total})...`,
     loadingReady: "ระบบ DVR-04 พร้อมเข้าเวร!",
@@ -252,7 +271,26 @@ const I18N = {
   },
   en: {
     brandTitle: "Night Watch: Soi 13",
-    titleSub: "Srisuk Dorm Booth • Public Demo v1.2 • Exact Baseline-Matched Video Ghosts (All 6 Cams)",
+    titleSub: "Srisuk Dormitory Guard Booth • Exact Baseline-Matched Video Ghosts & 360° Spatial SFX",
+    homeLocStamp: "SRISUK DORMITORY SOI 13 • NIGHT SECURITY SYSTEM (2004)",
+    homeKicker: "NIGHT SHIFT 00:00 – 06:00 AM • PUBLIC DEMO v1.3",
+    navPlayTitle: "Enter Guard Booth (Play)",
+    navPlaySub: "Choose Quick Shift, Standard Shift, or 1-Life Maniac Mode",
+    navCompSub: "Collected CCTV evidence photos & dormitory ghost lore",
+    navStorySub: "Watch the midnight monsoon arrival short film",
+    navHowtoTitle: "Guard Rules & How to Play",
+    navHowtoSub: "Read the 3 AM survival rules & control bindings",
+    navSettingsTitle: "System & 360° Audio Settings",
+    navSettingsSub: "4-channel mixer, un-stretched booth zoom & display",
+    backHomeBtn: "← Main Menu",
+    selectModeHeading: "Select Night Shift Mode",
+    homeDvrTitle: "DVR-04 • LIVE SRISUK DORM MULTIPLEXER",
+    homeDvrHint: "CH 01 • CH 02 • CH 05 • CH 06 — Tap feed to test signal",
+    quitToHomeBtn: "Abandon Shift — Return to Main Menu",
+    careerChipsHtml: (wins, maniacWins, unl, tot) =>
+      `<span class="career-chip">Shifts Survived <strong>${wins}</strong></span>` +
+      `<span class="career-chip">Maniac Clears <strong>${maniacWins}</strong></span>` +
+      `<span class="career-chip">Case Files <strong>${unl}/${tot}</strong></span>`,
     loadingSub: "Syncing 6 CCTV channels, horror video feeds, and 360° spatial audio...",
     loadingDetail: (loaded, total) => `Loading guard booth panoramas & surveillance feeds (${loaded}/${total})...`,
     loadingReady: "DVR-04 Ready for Night Shift!",
@@ -403,6 +441,10 @@ const state = {
   storyPlayedOnce: false,
   bootStartMs: performance.now(),
   bootLastStepLit: -1,
+  homeModesOpen: false,
+  homeQuadLastRenderMs: 0,
+  homeQuadGlitchSlot: -1,
+  homeQuadGlitchTimer: 0,
 
   shiftSeed: "",
   rng: () => Math.random(),
@@ -743,7 +785,23 @@ function toggleSettingsModal() {
   else openSettingsModal();
 }
 
-// Return cleanly to Title / Main Menu ("หน้าแรก") — clearing any end/jumpscare modals!
+function showHomeShiftSelector(open) {
+  state.homeModesOpen = Boolean(open);
+  el("home-menu-main").classList.toggle("hidden", state.homeModesOpen);
+  el("home-menu-modes").classList.toggle("hidden", !state.homeModesOpen);
+}
+
+function syncHomeBackgroundMedia(active) {
+  const bgVid = el("home-bg-video");
+  if (!bgVid) return;
+  if (active) {
+    if (bgVid.paused) bgVid.play().catch(() => {});
+  } else if (!bgVid.paused) {
+    bgVid.pause();
+  }
+}
+
+// Return cleanly to Title / Main Menu ("หน้าหลักของเกม") — clearing any end/jumpscare modals!
 function returnToMainMenu(deathBannerText = "") {
   stopPrayer(false);
   cancelSpotHold();
@@ -758,6 +816,7 @@ function returnToMainMenu(deathBannerText = "") {
   state.crisis = null;
   state.jumpscare = null;
   state.activeByCam = {};
+  showHomeShiftSelector(false);
   audio.setCameraMicCue(null);
   audio.setBossHeartbeat(false);
   if (audio.unlocked) audio.setMusicState("title");
@@ -774,6 +833,7 @@ function returnToMainMenu(deathBannerText = "") {
     banner.classList.add("hidden");
   }
   el("overlay-title").classList.remove("hidden");
+  syncHomeBackgroundMedia(true);
   syncCompendiumCountsUI();
   syncHUD();
 }
@@ -1068,8 +1128,18 @@ function syncCompendiumCountsUI() {
   const dict = I18N[state.lang];
   const unl = getUnlockedCount();
   const tot = ANOMALIES.length;
-  el("btn-open-compendium").textContent = dict.openCompendiumBtn(unl, tot);
+  const navComp = el("lbl-nav-comp");
+  if (navComp) navComp.textContent = dict.openCompendiumBtn(unl, tot);
   el("btn-compendium-hud").textContent = dict.compendiumHud(unl, tot);
+  const careerStrip = el("home-career-strip");
+  if (careerStrip) {
+    careerStrip.innerHTML = dict.careerChipsHtml(
+      state.compendium.shiftsWon,
+      state.compendium.maniacWon,
+      unl,
+      tot
+    );
+  }
 }
 
 function applyLanguage() {
@@ -1078,6 +1148,23 @@ function applyLanguage() {
   el("loading-sub").textContent = dict.loadingSub;
   el("title-heading").textContent = dict.brandTitle;
   el("title-sub").textContent = dict.titleSub;
+  el("home-loc-stamp").textContent = dict.homeLocStamp;
+  el("home-kicker").textContent = dict.homeKicker;
+  el("lbl-nav-play").textContent = dict.navPlayTitle;
+  el("sub-nav-play").textContent = dict.navPlaySub;
+  el("sub-nav-comp").textContent = dict.navCompSub;
+  el("lbl-nav-story").textContent = dict.watchStoryBtn;
+  el("sub-nav-story").textContent = dict.navStorySub;
+  el("lbl-nav-howto").textContent = dict.navHowtoTitle;
+  el("sub-nav-howto").textContent = dict.navHowtoSub;
+  el("lbl-nav-settings").textContent = dict.navSettingsTitle;
+  el("sub-nav-settings").textContent = dict.navSettingsSub;
+  el("btn-back-home-menu").textContent = dict.backHomeBtn;
+  el("lbl-select-mode-heading").textContent = dict.selectModeHeading;
+  el("lbl-home-dvr").textContent = dict.homeDvrTitle;
+  el("lbl-home-dvr-hint").textContent = dict.homeDvrHint;
+  el("btn-quit-to-home").textContent = dict.quitToHomeBtn;
+
   el("hud-mode-badge").textContent = dict.maniacBadge;
   el("lbl-corner-settings").textContent = dict.cornerSettings;
   el("lbl-title-settings").textContent = dict.cornerSettings;
@@ -1092,7 +1179,6 @@ function applyLanguage() {
   el("btn-start-quick").textContent = dict.startQuick;
   el("btn-start-std").textContent = dict.startStd;
   el("btn-start-maniac").textContent = dict.startManiac;
-  el("btn-watch-story").textContent = dict.watchStoryBtn;
   el("lbl-shift-seed").textContent = dict.seedLabel;
   el("input-shift-seed").placeholder = dict.seedPlaceholder;
 
@@ -1407,6 +1493,7 @@ function prepareShiftIntro(modeKey, skipStory = false) {
 
   el("overlay-loading").classList.add("hidden");
   el("overlay-title").classList.add("hidden");
+  syncHomeBackgroundMedia(false);
   el("overlay-story-video").classList.add("hidden");
   el("overlay-end").classList.add("hidden");
   el("overlay-music").classList.add("hidden");
@@ -1809,7 +1896,10 @@ function updateTouchActionUI() {
 function syncHUD() {
   const dict = I18N[state.lang];
   const inMonitor = state.viewMode === "monitor";
+  const onHomeOrLoad = state.phase === "loading" || state.phase === "title";
+  document.body.classList.toggle("on-main-menu", onHomeOrLoad);
   document.body.classList.toggle("mode-booth", !inMonitor);
+  el("btn-quit-to-home").classList.toggle("hidden", onHomeOrLoad);
 
   el("shift-clock").textContent = formatShiftClock(state.elapsedSec, state.modeKey);
   el("hud-mode-badge").classList.toggle("hidden", state.modeKey !== "maniac");
@@ -1892,6 +1982,7 @@ function updateLoadingPhase(nowMs) {
     state.phase = "title";
     el("overlay-loading").classList.add("hidden");
     el("overlay-title").classList.remove("hidden");
+    syncHomeBackgroundMedia(true);
     syncHUD();
   }
 }
@@ -1903,6 +1994,28 @@ function tick(nowMs) {
 
   if (state.phase === "loading") {
     updateLoadingPhase(nowMs);
+  }
+
+  if (state.homeQuadGlitchTimer > 0) {
+    state.homeQuadGlitchTimer = Math.max(0, state.homeQuadGlitchTimer - dt);
+  }
+
+  // Render live 2×2 Haunted DVR-04 Quad Multiplexer on Full-Screen Main Menu (~14 FPS)
+  if (state.phase === "title") {
+    if (nowMs - state.homeQuadLastRenderMs >= 70) {
+      state.homeQuadLastRenderMs = nowMs;
+      const sec = Math.floor(state.tSec) % 60;
+      const clkNode = el("home-dvr-clock");
+      if (clkNode) clkNode.textContent = `13/08/2547 23:59:${String(sec).padStart(2, "0")}`;
+      renderer.renderHomeQuadMonitor(
+        el("home-quad-canvas"),
+        state.tSec,
+        state.lang,
+        state.homeQuadGlitchTimer > 0 ? state.homeQuadGlitchSlot : -1
+      );
+    }
+    requestAnimationFrame(tick);
+    return;
   }
 
   state.staticBurst = Math.max(0, state.staticBurst - dt);
@@ -2477,7 +2590,32 @@ el("overlay-compendium").addEventListener("click", (ev) => {
   if (ev.target === el("overlay-compendium")) closeCompendiumModal();
 });
 
-// Unified Corner Settings Buttons
+// Main Menu Navigation & Unified Corner Settings Buttons
+el("btn-home-play").addEventListener("click", () => {
+  audio.unlock();
+  audio.playCamSwitch();
+  showHomeShiftSelector(true);
+});
+el("btn-back-home-menu").addEventListener("click", () => {
+  audio.unlock();
+  audio.playPaperRustle(false);
+  showHomeShiftSelector(false);
+});
+el("btn-home-howto").addEventListener("click", openRulesModal);
+el("btn-home-settings").addEventListener("click", openSettingsModal);
+el("btn-quit-to-home").addEventListener("click", () => returnToMainMenu());
+
+el("home-quad-wrap").addEventListener("click", (ev) => {
+  audio.unlock();
+  audio.playCamSwitch();
+  const rect = el("home-quad-wrap").getBoundingClientRect();
+  const col = (ev.clientX - rect.left) >= rect.width * 0.5 ? 1 : 0;
+  const row = (ev.clientY - rect.top) >= rect.height * 0.5 ? 1 : 0;
+  state.homeQuadGlitchSlot = row * 2 + col;
+  state.homeQuadGlitchTimer = 0.55;
+  renderer.renderHomeQuadMonitor(el("home-quad-canvas"), state.tSec, state.lang, state.homeQuadGlitchSlot);
+});
+
 el("btn-corner-settings").addEventListener("click", toggleSettingsModal);
 el("btn-open-settings").addEventListener("click", openSettingsModal);
 el("btn-close-settings").addEventListener("click", closeSettingsModal);
@@ -2579,6 +2717,10 @@ window.addEventListener("keydown", (ev) => {
       closeMusicModal();
       return;
     }
+    if (state.phase === "title" && state.homeModesOpen) {
+      showHomeShiftSelector(false);
+      return;
+    }
   }
 
   if (key === "m") {
@@ -2594,7 +2736,7 @@ window.addEventListener("keydown", (ev) => {
     return;
   }
   if (key === "g") {
-    if (state.phase === "playing" || isRulesModalOpen()) toggleRulesModal();
+    if (state.phase === "playing" || state.phase === "title" || isRulesModalOpen()) toggleRulesModal();
     return;
   }
   if (key === "f") {
@@ -2713,6 +2855,9 @@ if (hasDirectPreview && params.get("loading") !== "1") {
   state.phase = "title";
   el("overlay-loading").classList.add("hidden");
   el("overlay-title").classList.remove("hidden");
+  syncHomeBackgroundMedia(true);
+  if (params.get("modes") === "1") showHomeShiftSelector(true);
+  syncHUD();
 }
 
 if (preview === "booth") {

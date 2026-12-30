@@ -135,7 +135,7 @@ class TestNightWatchPrototype(unittest.TestCase):
 
         zip_path = build_itch_zip.build_zip()
         self.assertTrue(zip_path.exists())
-        self.assertEqual(zip_path.name, "night_watch_soi13_itch_v1.2.zip")
+        self.assertEqual(zip_path.name, "night_watch_soi13_itch_v1.3.zip")
         tracks = json.loads((audio_dir / "tracks.json").read_text(encoding="utf-8"))
         self.assertEqual(tracks["bgm"]["title"], "assets/audio/bgm_title.mp3")
         self.assertEqual(tracks["bgm"]["ambient"], "assets/audio/bgm_ambient_thai.mp3")
@@ -214,6 +214,11 @@ class TestNightWatchPrototype(unittest.TestCase):
             "overlay-compendium",
             "overlay-settings",
             "end-twist-box",
+            "btn-home-play",
+            "home-menu-main",
+            "home-menu-modes",
+            "home-quad-canvas",
+            "btn-quit-to-home",
             "btn-start-maniac",
             "input-shift-seed",
             "door-toast",

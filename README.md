@@ -1,10 +1,11 @@
-# กะดึก: กล้องผีซอย 13 (NIGHT WATCH: SOI 13 — Public Demo v1.2)
+# กะดึก: กล้องผีซอย 13 (NIGHT WATCH: SOI 13 — Public Demo v1.3)
 
 Playable HTML5 **Steam-Ready Vertical Slice** of a Thai **360° Guard Booth & Full-Screen Theater CRT** CCTV anomaly-spotting horror game (PC & Mobile touch ready).
 
 🌐 **Play Live in Browser (GitHub Pages):** https://chaibancha.github.io/night-watch-soi13/
 
-## What's New in Public Demo v1.2
+## What's New in Public Demo v1.3
+- **Dedicated Full-Screen Horror Main Menu (`หน้าหลักของเกม`):** Steam-grade main menu isolated cleanly from gameplay HUD, featuring a monsoon-rain video backdrop, career survivor badges, a Shift Mode Deployment drawer, mid-shift `ออกเวร — กลับสู่หน้าหลัก`, and a live **DVR-04 4-Channel Quad Multiplexer** that glitches periodically with ghost apparitions.
 - **Exact Baseline-Matched Google Flow Veo 3.1 Videos Across ALL 6 Cameras & Guard Booth (`$0` API Cost):**
   - Every live CCTV video feed (`CAM 01` – `CAM 06`) and both Guard Booth Jumpscare videos (`death_female.mp4` & `death_male.mp4`) were generated using the **exact `00:00` baseline camera photos & 1:1 guard booth views as Start Frames (`Frames to Video`)** — 100% pixel-identical rooms where doors/cabinets swing open and ghosts dance or walk inside the exact room!
   - **Cinematic Story Intro Video (`story_intro.mp4`):** Walking through midnight monsoon rain in Soi 13 into Srisuk Dormitory's guard booth.
@@ -29,4 +30,4 @@ python server.py
 python scripts/build_itch_zip.py
 python -m unittest discover -s tests -v
 ```
-Output package: `dist/night_watch_soi13_itch_v1.2.zip`
+Output package: `dist/night_watch_soi13_itch_v1.3.zip`

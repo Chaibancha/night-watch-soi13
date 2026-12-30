@@ -2107,6 +2107,107 @@ export class CCTVRenderer {
     tctx.restore();
   }
 
+  /**
+   * Renders the Main Menu's Live 2×2 Haunted DVR-04 Quad Multiplexer (CAM 01, CAM 02, CAM 05, CAM 06)
+   * with periodic 0.45s eerie anomaly flash & static scanlines!
+   */
+  renderHomeQuadMonitor(targetCanvas, t, lang = "th", forcedGlitchSlot = -1) {
+    if (!targetCanvas) return;
+    const qw = targetCanvas.width;
+    const qh = targetCanvas.height;
+    const qctx = targetCanvas.getContext("2d");
+    const hw = qw / 2;
+    const hh = qh / 2;
+
+    const slots = [
+      { camId: "cam01", labelTh: "CAM 01 • ทางเดินชั้น 3", labelEn: "CAM 01 • 3F CORRIDOR", ghostId: "c1_door303_intruder" },
+      { camId: "cam02", labelTh: "CAM 02 • ศาลพระภูมิ", labelEn: "CAM 02 • SPIRIT SHRINE", ghostId: "c2_pret_boss" },
+      { camId: "cam05", labelTh: "CAM 05 • ตู้นางรำ", labelEn: "CAM 05 • DANCER CABINET", ghostId: "c5_nangram_boss" },
+      { camId: "cam06", labelTh: "CAM 06 • ประตูป้อมยาม", labelEn: "CAM 06 • BOOTH DOOR", ghostId: "c6_sabai_stairs" },
+    ];
+
+    // Every 5.6s, flash one quad slot with an eerie ghost frame for 0.46s
+    const cycle = t % 5.6;
+    const autoGlitchSlot = cycle > 4.95 ? Math.floor(t / 5.6) % 4 : -1;
+    const activeGlitch = forcedGlitchSlot >= 0 ? forcedGlitchSlot : autoGlitchSlot;
+
+    qctx.save();
+    qctx.fillStyle = "#060807";
+    qctx.fillRect(0, 0, qw, qh);
+
+    slots.forEach((slot, idx) => {
+      const x0 = (idx % 2) * hw;
+      const y0 = Math.floor(idx / 2) * hh;
+      const isGlitching = idx === activeGlitch;
+      const img = isGlitching
+        ? (this.anomalyImages[slot.ghostId] || this.baseImages[slot.camId])
+        : this.baseImages[slot.camId];
+
+      qctx.save();
+      qctx.beginPath();
+      qctx.rect(x0, y0, hw, hh);
+      qctx.clip();
+
+      if (img && img.complete && img.naturalWidth > 0) {
+        const jx = isGlitching ? (Math.random() - 0.5) * 10 : 0;
+        qctx.drawImage(img, x0 + jx - 2, y0 - 2, hw + 4, hh + 4);
+      } else {
+        qctx.fillStyle = "#101513";
+        qctx.fillRect(x0, y0, hw, hh);
+      }
+
+      if (isGlitching) {
+        qctx.fillStyle = "rgba(175, 22, 22, 0.24)";
+        qctx.fillRect(x0, y0, hw, hh);
+        for (let s = 0; s < 5; s += 1) {
+          const sy = y0 + Math.random() * hh;
+          qctx.fillStyle = "rgba(235, 245, 235, 0.28)";
+          qctx.fillRect(x0, sy, hw, 2 + Math.random() * 4);
+        }
+      } else {
+        qctx.fillStyle = "rgba(10, 18, 15, 0.18)";
+        qctx.fillRect(x0, y0, hw, hh);
+      }
+
+      // Grain + subtle scanlines
+      const ox = Math.floor(Math.random() * 80);
+      const oy = Math.floor(Math.random() * 60);
+      qctx.globalAlpha = isGlitching ? 0.36 : 0.20;
+      qctx.drawImage(this.noiseTile, ox, oy, 176, 120, x0, y0, hw, hh);
+      qctx.globalAlpha = 1;
+
+      if (this.scanPattern) {
+        qctx.fillStyle = this.scanPattern;
+        qctx.fillRect(x0, y0, hw, hh);
+      }
+
+      // OSD Label bar inside quadrant
+      qctx.fillStyle = "rgba(6, 9, 8, 0.72)";
+      qctx.fillRect(x0 + 8, y0 + hh - 26, hw - 16, 19);
+      qctx.font = 'bold 11.5px "Consolas", "Leelawadee UI", sans-serif';
+      qctx.fillStyle = isGlitching ? "#ff8a84" : "#d8e3d5";
+      qctx.textAlign = "left";
+      qctx.textBaseline = "middle";
+      qctx.fillText(lang === "en" ? slot.labelEn : slot.labelTh, x0 + 14, y0 + hh - 16);
+
+      qctx.textAlign = "right";
+      qctx.fillStyle = isGlitching ? "#ff5252" : "#6fd088";
+      qctx.fillText(isGlitching ? "ERR" : "REC", x0 + hw - 14, y0 + hh - 16);
+      qctx.restore();
+    });
+
+    // Crosshair quad divider lines
+    qctx.strokeStyle = "#26302b";
+    qctx.lineWidth = 2;
+    qctx.beginPath();
+    qctx.moveTo(hw, 0);
+    qctx.lineTo(hw, qh);
+    qctx.moveTo(0, hh);
+    qctx.lineTo(qw, hh);
+    qctx.stroke();
+    qctx.restore();
+  }
+
   // ---------------------------------------------------------------------------
   // CAM 01: 3F Dorm Corridor (ทางเดินหอพักชั้น 3)
   // ---------------------------------------------------------------------------

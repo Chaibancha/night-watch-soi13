@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#070908" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <title>กะดึก: กล้องผีซอย 13 — Night Watch: Soi 13 (Demo v1.2)</title>
+  <title>กะดึก: กล้องผีซอย 13 — Night Watch: Soi 13 (Demo v1.3)</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -132,60 +132,133 @@
     </div>
   </div>
 
-  <!-- TITLE / MAIN MENU OVERLAY (#overlay-title) -->
-  <div id="overlay-title" class="modal-backdrop hidden">
-    <div class="briefing-card">
-      <!-- Floating Corner Gear inside Title Card as well for instant discoverability -->
-      <div class="briefing-top">
-        <div>
-          <h1 id="title-heading">กะดึก: กล้องผีซอย 13</h1>
-          <p id="title-sub" class="briefing-sub">ป้อม รปภ. หอพักศรีสุข • Public Demo v1.2 • วิดีโอผีตรงฉากต้นกะครบ 6 กล้อง + เสียง 360°</p>
-        </div>
-        <div class="title-corner-actions">
-          <button id="btn-lang-modal" class="lang-toggle" type="button">EN</button>
-          <button id="btn-open-settings" class="corner-settings-btn" type="button" title="ตั้งค่าทั้งหมด [O]">
-            <span class="gear-icon" aria-hidden="true">⚙</span>
-            <span id="lbl-title-settings" class="gear-txt">ตั้งค่า</span>
-          </button>
-        </div>
-      </div>
-
-      <!-- LAST SHIFT DEATH / BREACH BANNER (Shown when returning to Main Menu after losing!) -->
-      <div id="title-last-death" class="title-last-death hidden" role="alert"></div>
-
-      <ul id="briefing-rules" class="briefing-rules"></ul>
-
-      <div class="mode-actions">
-        <button id="btn-start-quick" class="cta-primary" type="button">
-          เริ่มเข้าเวร — โหมดไว (~3 นาที)
-        </button>
-        <button id="btn-start-std" class="cta-secondary" type="button">
-          เข้าเวรเต็มกะ (~6 นาที)
-        </button>
-        <button id="btn-start-maniac" class="cta-maniac" type="button">
-          โหมดกะนรก (พลาดเดียวจบ!)
-        </button>
-      </div>
-
-      <div class="title-utility-row">
-        <button id="btn-open-compendium" class="cta-utility" type="button">
-          แฟ้มคดีผีซอย 13 (0/27)
-        </button>
-        <button id="btn-watch-story" class="cta-utility" type="button">
-          ดูวิดีโอเปิดเรื่อง
-        </button>
-      </div>
-
-      <div class="seed-bar">
-        <label id="lbl-shift-seed" for="input-shift-seed">รหัสกะท้าดวล (Shift Seed):</label>
-        <input id="input-shift-seed" class="seed-input" type="text" maxlength="16" placeholder="เว้นว่างเพื่อสุ่ม (เช่น SOI13)" />
-      </div>
-
-      <div id="title-foot" class="briefing-foot">
-        กดปุ่มลูกศรหรือ WASD หันมองรอบป้อม 360° • ฟังเสียงเคาะประตู/เคาะกระจกรอบทิศ • กดมุมขวาบน ⚙ เพื่อตั้งค่า
-      </div>
+  <!-- FULL-SCREEN DEDICATED MAIN MENU / HOME SCREEN (#overlay-title) -->
+  <section id="overlay-title" class="home-screen hidden" aria-label="Main Menu">
+    <div class="home-bg-stage" aria-hidden="true">
+      <video id="home-bg-video" src="assets/videos/story_intro.mp4" poster="assets/cams/cam02.jpg" muted loop playsinline preload="metadata"></video>
+      <div class="home-bg-vignette"></div>
     </div>
-  </div>
+
+    <header class="home-top-bar">
+      <div class="home-brand-pill">
+        <span class="home-rec-dot" aria-hidden="true"></span>
+        <span id="home-loc-stamp">หอพักศรีสุข ซอย 13 • ระบบรักษาความปลอดภัยกะดึก พ.ศ. 2547</span>
+      </div>
+      <div class="title-corner-actions">
+        <button id="btn-lang-modal" class="lang-toggle" type="button">EN</button>
+        <button id="btn-open-settings" class="corner-settings-btn" type="button" title="ตั้งค่าทั้งหมด [O]">
+          <span class="gear-icon" aria-hidden="true">⚙</span>
+          <span id="lbl-title-settings" class="gear-txt">ตั้งค่า</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="home-main-grid">
+      <!-- LEFT COLUMN: HORROR MASTHEAD + STEAM-STYLE NAVIGATION / SHIFT SELECT -->
+      <div class="home-hero-col">
+        <div class="home-masthead">
+          <span id="home-kicker" class="home-kicker">แฟ้มเวรยาม 00:00 – 06:00 น. • PUBLIC DEMO v1.3</span>
+          <h1 id="title-heading" class="home-title">กะดึก: กล้องผีซอย 13</h1>
+          <p id="title-sub" class="home-subtitle">NIGHT WATCH: SOI 13 — วิดีโอผีตรงฉากต้นกะครบ 6 กล้อง &amp; เสียงหลอน 360°</p>
+          <div id="home-career-strip" class="home-career-strip"></div>
+        </div>
+
+        <!-- LAST SHIFT DEATH / BREACH BANNER (Shown when returning to Main Menu after losing!) -->
+        <div id="title-last-death" class="title-last-death hidden" role="alert"></div>
+
+        <!-- VIEW 1: TOP-LEVEL MAIN MENU -->
+        <nav id="home-menu-main" class="home-nav-stack" aria-label="Primary Game Menu">
+          <button id="btn-home-play" class="home-nav-btn primary" type="button">
+            <span class="nav-accent" aria-hidden="true">▶</span>
+            <span class="nav-body">
+              <strong id="lbl-nav-play">เข้าประจำป้อม (เริ่มเกม)</strong>
+              <small id="sub-nav-play">เลือกรูปแบบกะดึก โหมดไว เต็มกะ หรือโหมดกะนรก</small>
+            </span>
+          </button>
+
+          <button id="btn-open-compendium" class="home-nav-btn" type="button">
+            <span class="nav-accent" aria-hidden="true">▣</span>
+            <span class="nav-body">
+              <strong id="lbl-nav-comp">แฟ้มคดีผีซอย 13 (0/27)</strong>
+              <small id="sub-nav-comp">สมุดสะสมภาพหลักฐาน CCTV และตำนานอาถรรพ์หอพัก</small>
+            </span>
+          </button>
+
+          <button id="btn-watch-story" class="home-nav-btn" type="button">
+            <span class="nav-accent" aria-hidden="true">◉</span>
+            <span class="nav-body">
+              <strong id="lbl-nav-story">ดูวิดีโอเปิดเรื่อง</strong>
+              <small id="sub-nav-story">ชมฉากเดินลุยฝนซอย 13 ก่อนมารับช่วงต่อป้อมยาม</small>
+            </span>
+          </button>
+
+          <button id="btn-home-howto" class="home-nav-btn" type="button">
+            <span class="nav-accent" aria-hidden="true">☰</span>
+            <span class="nav-body">
+              <strong id="lbl-nav-howto">กฎเหล็ก รปภ. &amp; วิธีเล่น</strong>
+              <small id="sub-nav-howto">อ่านใบประกาศข้อห้ามตอนตีสามและปุ่มบังคับ</small>
+            </span>
+          </button>
+
+          <button id="btn-home-settings" class="home-nav-btn" type="button">
+            <span class="nav-accent" aria-hidden="true">⚙</span>
+            <span class="nav-body">
+              <strong id="lbl-nav-settings">ตั้งค่าระบบ &amp; เสียง 360°</strong>
+              <small id="sub-nav-settings">มิกเซอร์เสียง 4 หมวด ซูมมุมมองป้อมยาม และเพลงไทย</small>
+            </span>
+          </button>
+        </nav>
+
+        <!-- VIEW 2: SHIFT MODE DEPLOYMENT SUB-PANEL -->
+        <div id="home-menu-modes" class="home-modes-panel hidden">
+          <div class="home-modes-top">
+            <button id="btn-back-home-menu" class="home-back-btn" type="button">← หน้าหลัก</button>
+            <span id="lbl-select-mode-heading" class="home-modes-heading">เลือกรูปแบบกะเข้าเวร</span>
+          </div>
+
+          <div class="home-mode-cards">
+            <button id="btn-start-quick" class="cta-primary home-mode-btn" type="button">
+              เริ่มเข้าเวร — โหมดไว (~3 นาที)
+            </button>
+            <button id="btn-start-std" class="cta-secondary home-mode-btn" type="button">
+              เข้าเวรเต็มกะ (~6 นาที)
+            </button>
+            <button id="btn-start-maniac" class="cta-maniac home-mode-btn" type="button">
+              โหมดกะนรก (พลาดเดียวจบ!)
+            </button>
+          </div>
+
+          <div class="seed-bar">
+            <label id="lbl-shift-seed" for="input-shift-seed">รหัสกะท้าดวล (Shift Seed):</label>
+            <input id="input-shift-seed" class="seed-input" type="text" maxlength="16" placeholder="เว้นว่างเพื่อสุ่ม (เช่น SOI13)" />
+          </div>
+
+          <ul id="briefing-rules" class="briefing-rules home-briefing-compact"></ul>
+        </div>
+      </div>
+
+      <!-- RIGHT COLUMN: LIVE HAUNTED DVR-04 4-CHANNEL MULTIPLEXER -->
+      <aside class="home-monitor-col" aria-label="Live DVR-04 Security Preview">
+        <div class="home-dvr-frame">
+          <div class="home-dvr-head">
+            <span class="home-dvr-live"><i aria-hidden="true"></i> <span id="lbl-home-dvr">DVR-04 • สัญญาณสดจากหอพักศรีสุข</span></span>
+            <span id="home-dvr-clock" class="home-dvr-clock">13/08/2547 23:59:13</span>
+          </div>
+          <div class="home-quad-wrap" id="home-quad-wrap" title="แตะจอมอนิเตอร์เพื่อทดสอบสัญญาณ">
+            <canvas id="home-quad-canvas" width="640" height="360"></canvas>
+          </div>
+          <div class="home-dvr-foot">
+            <span id="lbl-home-dvr-hint">CH 01 • CH 02 • CH 05 • CH 06 — เฝ้าระวังความผิดปกติตลอด 24 ชม.</span>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <footer class="home-footer-bar">
+      <span id="title-foot">กดปุ่มลูกศรหรือ WASD หันมองรอบป้อม 360° • ฟังเสียงเคาะประตู/เคาะกระจกรอบทิศ • กดมุมขวาบน ⚙ เพื่อตั้งค่า</span>
+      <span class="home-ver-tag">NIGHT WATCH: SOI 13 • DEMO v1.3</span>
+    </footer>
+  </section>
 
   <!-- CINEMATIC GOOGLE FLOW STORY VIDEO OVERLAY (#overlay-story-video) -->
   <div id="overlay-story-video" class="modal-backdrop story-video-backdrop hidden">
@@ -325,6 +398,10 @@
         <button id="btn-settings-music" class="cta-utility" type="button">เพลงไทย Music Flow [F]</button>
         <button id="btn-settings-reset-fov" class="cta-utility" type="button">รีเซ็ตมุมกล้อง 100%</button>
       </div>
+
+      <button id="btn-quit-to-home" class="cta-maniac settings-quit-btn hidden" type="button">
+        ออกเวร — กลับสู่หน้าหลัก
+      </button>
 
       <button id="btn-close-settings" class="cta-primary settings-done-btn" type="button">
         บันทึกและกลับเข้าเกม [O / Esc]

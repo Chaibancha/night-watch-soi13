@@ -24,7 +24,7 @@ def build_health_payload(port: int = DEFAULT_PORT, status: str = "healthy") -> D
     return {
         "schema_version": "1.0",
         "project_id": "11_night_watch_soi13",
-        "name": "Night Watch: Soi 13 (Thai CCTV Horror Demo v1.2)",
+        "name": "Night Watch: Soi 13 (Thai CCTV Horror Demo v1.3)",
         "status": status,
         "url": f"http://127.0.0.1:{port}",
         "port": port,
